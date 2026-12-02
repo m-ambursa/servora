@@ -17,6 +17,8 @@ import { OrdersModule } from './modules/orders/orders.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { RefundsModule } from './modules/refunds/refunds.module.js';
 import { PaymentGatewaysModule } from './integrations/payments/payment-gateways.module.js';
+import { VtuModule } from './integrations/vtu/vtu.module.js';
+import { VtuServicesModule } from './modules/vtu/vtu.module.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { WalletsModule } from './modules/wallets/wallets.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
@@ -62,6 +64,8 @@ export class AppModule {
         OrdersModule,
         RefundsModule,
         PaymentsModule,
+        VtuModule,
+        VtuServicesModule,
       ],
     };
   }

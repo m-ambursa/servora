@@ -36,6 +36,29 @@ describe('environment validation', () => {
     expect(
       issues({ ...valid, APP_ENV: 'test', SMS_PROVIDER: 'mock', COOKIE_SECURE: 'false' }),
     ).toEqual([]);
+    for (const APP_ENV of ['production', 'staging']) {
+      expect(issues({ ...valid, APP_ENV, VTU_MOCK_ENABLED: 'true' })).toContainEqual(
+        expect.stringMatching(/^VTU_MOCK_ENABLED: mock adapters are not allowed/),
+      );
+    }
+    expect(issues({ ...valid, VTU_MOCK_ENABLED: 'true' })).toEqual([]);
+  });
+
+  it('rejects the VTpass sandbox URL in production once a key is configured', () => {
+    const prod = {
+      ...valid,
+      APP_ENV: 'production',
+      SMS_PROVIDER: 'termii',
+      TERMII_API_KEY: 'k',
+      TERMII_SENDER_ID: 'Servora',
+    };
+    expect(issues(prod)).toEqual([]);
+    expect(issues({ ...prod, VTPASS_API_KEY: 'k' })).toContainEqual(
+      expect.stringMatching(/^VTPASS_BASE_URL/),
+    );
+    expect(issues({ ...prod, VTPASS_API_KEY: 'k', VTPASS_BASE_URL: 'https://vtpass.com' })).toEqual(
+      [],
+    );
   });
 
   it('requires real provider credentials and secure cookies in production', () => {

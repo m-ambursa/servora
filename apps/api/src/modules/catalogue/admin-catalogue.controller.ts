@@ -26,7 +26,12 @@ import type { Principal } from '../../common/security/principal.js';
 import { ApiZodBody, ZodPipe } from '../../common/validation/zod.js';
 import { ApprovalService } from '../approvals/approval.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { CatalogueAdminService, pricingSchema } from './catalogue-admin.service.js';
+import {
+  type BulkPricingPayload,
+  bulkPricingSchema,
+  CatalogueAdminService,
+  pricingSchema,
+} from './catalogue-admin.service.js';
 
 const koboStr = z
   .string()
@@ -78,11 +83,21 @@ const productSchema = z
     },
   );
 
-const updateProductSchema = z.strictObject({
-  name: z.string().trim().min(2).max(160).optional(),
-  isActive: z.boolean().optional(),
-  sortOrder: z.number().int().min(0).max(10_000).optional(),
-});
+const updateProductSchema = z
+  .strictObject({
+    name: z.string().trim().min(2).max(160).optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).max(10_000).optional(),
+    minAmountKobo: koboStr.optional(),
+    maxAmountKobo: koboStr.optional(),
+  })
+  .refine(
+    (p) =>
+      p.minAmountKobo === undefined ||
+      p.maxAmountKobo === undefined ||
+      p.minAmountKobo <= p.maxAmountKobo,
+    { message: 'minAmountKobo must not exceed maxAmountKobo' },
+  );
 
 const providerSchema = z.strictObject({
   code,
@@ -220,14 +235,34 @@ export class AdminCatalogueController {
     @Body(new ZodPipe(updateProductSchema)) body: z.output<typeof updateProductSchema>,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.serviceProduct.updateMany({ where: { id }, data: body });
-      if (updated.count !== 1) throw AppError.notFound('PRODUCT_NOT_FOUND', 'Product not found');
+      const product = await tx.serviceProduct.findUnique({ where: { id } });
+      if (!product) throw AppError.notFound('PRODUCT_NOT_FOUND', 'Product not found');
+      if (
+        product.faceValueKobo !== null &&
+        (body.minAmountKobo !== undefined || body.maxAmountKobo !== undefined)
+      ) {
+        throw AppError.validation([
+          { path: 'minAmountKobo', message: 'Fixed-price products have no amount range' },
+        ]);
+      }
+      const min = body.minAmountKobo ?? product.minAmountKobo;
+      const max = body.maxAmountKobo ?? product.maxAmountKobo;
+      if (min !== null && max !== null && min > max) {
+        throw AppError.validation([
+          { path: 'minAmountKobo', message: 'minAmountKobo must not exceed maxAmountKobo' },
+        ]);
+      }
+      await tx.serviceProduct.update({ where: { id }, data: body });
       await this.audit.record(
         {
           action: 'catalogue.product.update',
           entityType: 'service_product',
           entityId: id,
-          after: body,
+          after: {
+            ...body,
+            minAmountKobo: body.minAmountKobo?.toString(),
+            maxAmountKobo: body.maxAmountKobo?.toString(),
+          },
         },
         tx,
       );
@@ -373,5 +408,55 @@ export class AdminCatalogueController {
       }),
     );
     return { approvalId: approval.id, status: approval.status };
+  }
+
+  @Post('pricing/bulk')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(PERMISSIONS.PRICING_MANAGE)
+  @ApiOperation({
+    summary:
+      'Propose DISCOUNT_BPS / MARKUP_BPS pricing for many products of a service (four-eyes approval)',
+  })
+  @ApiZodBody(bulkPricingSchema)
+  async proposeBulkPricing(
+    @CurrentUser() actor: Principal,
+    @Body(new ZodPipe(bulkPricingSchema)) body: z.output<typeof bulkPricingSchema>,
+  ) {
+    const service = await this.prisma.service.findUnique({ where: { id: body.serviceId } });
+    if (!service) throw AppError.notFound('SERVICE_NOT_FOUND', 'Service not found');
+    const payload: BulkPricingPayload = {
+      serviceId: body.serviceId,
+      networkOrBiller: body.networkOrBiller ?? null,
+      audience: body.audience,
+      agentTier: body.agentTier ?? null,
+      mode: body.mode,
+      bps: body.bps,
+      feeKobo: body.feeKobo,
+      onlyUnpriced: body.onlyUnpriced,
+    };
+    const targets = await this.admin.bulkTargets(this.prisma, payload);
+    if (targets.length === 0) {
+      throw new AppError(
+        'NO_MATCHING_PRODUCTS',
+        'No products match this selection.',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+    const approval = await this.prisma.$transaction((tx) =>
+      this.approvals.request(tx, {
+        action: 'pricing.publish_bulk',
+        entityType: 'service',
+        entityId: body.serviceId,
+        payload: { ...payload },
+        reason: body.reason,
+        requester: actor,
+      }),
+    );
+    return {
+      approvalId: approval.id,
+      status: approval.status,
+      matchingProducts: targets.length,
+      sample: targets.slice(0, 20).map((t) => t.code),
+    };
   }
 }

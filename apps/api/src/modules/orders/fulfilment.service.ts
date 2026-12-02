@@ -7,7 +7,12 @@ import { JobRegistry } from '../../common/jobs/job-registry.js';
 import { OutboxService } from '../../common/jobs/outbox.service.js';
 import { PrismaService, type PrismaTx } from '../../common/prisma/prisma.service.js';
 import type { ProviderTransaction } from '../../generated/prisma/client.js';
-import type { VtuPurchaseRequest, VtuResult } from '../../integrations/vtu/vtu-provider.port.js';
+import {
+  lagosRequestIdPrefix,
+  LOW_BALANCE_ALERT_WINDOW_MS,
+  type VtuPurchaseRequest,
+  type VtuResult,
+} from '../../integrations/vtu/vtu-provider.port.js';
 import { AuditService } from '../audit/audit.service.js';
 import { PricingService, routeCost } from '../catalogue/pricing.service.js';
 import { ACCOUNTS, LedgerService } from '../ledger/ledger.service.js';
@@ -16,6 +21,11 @@ import { FulfilmentRegistry } from './fulfilment.registry.js';
 import { OrderStateMachine } from './order-state.js';
 
 const PROVIDER_CALL_TIMEOUT_MS = 45_000;
+/**
+ * A requery answering "no such request" is only trusted once the attempt is this old: a provider
+ * can take a moment to index a request it has just accepted.
+ */
+const NOT_FOUND_TRUSTED_AFTER_MS = 10 * 60_000;
 
 /**
  * Delivers paid orders through provider routes.
@@ -100,7 +110,7 @@ export class FulfilmentService implements OnModuleInit {
       }
       const attemptNo = order.providerTransactions.length + 1;
       const request: VtuPurchaseRequest = {
-        requestId: `${order.orderNumber.replace('SVR-', 'S')}A${attemptNo}`,
+        requestId: `${lagosRequestIdPrefix(new Date())}${order.orderNumber.replace('SVR-', 'S')}A${attemptNo}`,
         providerProductCode: route.providerProductCode,
         serviceCode: order.service.code,
         faceValueKobo: item.faceValueKobo,
@@ -179,7 +189,6 @@ export class FulfilmentService implements OnModuleInit {
     latencyMs: number | null,
     n: number,
   ): Promise<void> {
-    const outcome = result?.outcome ?? 'UNKNOWN';
     let failover = false;
     await this.prisma.$transaction(async (tx) => {
       const ptx = await tx.providerTransaction.findUniqueOrThrow({ where: { id: ptxId } });
@@ -187,8 +196,19 @@ export class FulfilmentService implements OnModuleInit {
       await lockRow(tx, 'provider_transactions', ptxId);
       const current = await tx.providerTransaction.findUniqueOrThrow({ where: { id: ptxId } });
       if (current.status === 'SUCCESS' || current.status === 'FAILED') return; // Already resolved.
+      let outcome: string = result?.outcome ?? 'UNKNOWN';
+      if (outcome === 'NOT_FOUND') {
+        // The provider never received this request id: safe to treat as failed (and fail over)
+        // once enough time has passed; before that it may simply not be visible yet.
+        outcome =
+          Date.now() - current.createdAt.getTime() >= NOT_FOUND_TRUSTED_AFTER_MS
+            ? 'FAILED'
+            : 'UNKNOWN';
+      }
       const common = {
         providerReference: result?.providerReference ?? current.providerReference,
+        ...(result?.units ? { units: result.units.slice(0, 32) } : {}),
+        ...(result?.costKobo !== undefined ? { costKobo: result.costKobo } : {}),
         responseRedacted: (result?.redactedResponse ??
           current.responseRedacted ??
           undefined) as never,
@@ -196,7 +216,7 @@ export class FulfilmentService implements OnModuleInit {
       };
 
       if (outcome === 'SUCCESS') {
-        await tx.providerTransaction.update({
+        const updated = await tx.providerTransaction.update({
           where: { id: ptxId },
           data: {
             ...common,
@@ -204,7 +224,7 @@ export class FulfilmentService implements OnModuleInit {
             tokenEnc: result?.token ? this.crypto.encrypt(result.token, `token:${ptxId}`) : null,
           },
         });
-        await this.settle(tx, current);
+        await this.settle(tx, updated);
         return;
       }
       if (outcome === 'FAILED') {
@@ -212,6 +232,14 @@ export class FulfilmentService implements OnModuleInit {
           where: { id: ptxId },
           data: { ...common, status: 'FAILED' },
         });
+        if (result?.failureKind === 'PROVIDER_LOW_BALANCE') {
+          const bucket = Math.floor(Date.now() / LOW_BALANCE_ALERT_WINDOW_MS);
+          await this.outbox.add(tx, {
+            topic: 'provider.low_balance',
+            dedupeKey: `provider.low_balance:${current.providerId}:${bucket}`,
+            payload: { providerId: current.providerId, source: 'purchase_declined' },
+          });
+        }
         failover = true;
         return;
       }
@@ -262,9 +290,21 @@ export class FulfilmentService implements OnModuleInit {
     const route = await tx.productProviderRoute.findUnique({
       where: { productId_providerId: { productId: item.productId, providerId: ptx.providerId } },
     });
-    const cost =
+    const expected =
       (route ? routeCost(route, item.faceValueKobo) : (item.unitCostKobo ?? item.faceValueKobo)) *
       BigInt(item.quantity);
+    // Book what the provider actually charged when it told us, within sanity bounds (a misread
+    // field must not post nonsense). Differences from the route's configured cost show up as margin.
+    const faceTotal = item.faceValueKobo * BigInt(item.quantity);
+    const reported = ptx.costKobo;
+    const plausible = reported !== null && reported > 0n && reported <= (faceTotal * 110n) / 100n;
+    if (reported !== null && !plausible) {
+      this.logger.warn(
+        { requestId: ptx.requestId, reported: reported.toString(), expected: expected.toString() },
+        'Provider-reported cost out of bounds; using route cost',
+      );
+    }
+    const cost = plausible ? reported : expected;
     const margin = order.subtotalKobo - cost;
     await this.ledger.post(tx, {
       kind: 'order.settled',

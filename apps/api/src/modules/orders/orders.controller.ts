@@ -25,6 +25,7 @@ import {
 import type { Principal } from '../../common/security/principal.js';
 import { paginated, paginationSchema, skipTake } from '../../common/validation/pagination.js';
 import { ApiZodBody, ApiZodQuery, ZodPipe } from '../../common/validation/zod.js';
+import { AuditService } from '../audit/audit.service.js';
 import { FulfilmentService } from './fulfilment.service.js';
 import { OrdersService, toOrderDto } from './orders.service.js';
 
@@ -102,6 +103,12 @@ export class OrdersController {
     return this.orders.get(user.userId, id);
   }
 
+  @Get(':id/token')
+  @ApiOperation({ summary: 'Electricity token / PIN of a delivered order (owner only)' })
+  token(@CurrentUser() user: Principal, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.orders.token(user.userId, id);
+  }
+
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   cancel(@CurrentUser() user: Principal, @Param('id', new ParseUUIDPipe()) id: string) {
@@ -128,6 +135,8 @@ export class AdminOrdersController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly fulfilment: FulfilmentService,
+    private readonly orders: OrdersService,
+    private readonly audit: AuditService,
   ) {}
 
   @Get()
@@ -231,6 +240,22 @@ export class AdminOrdersController {
         createdAt: r.createdAt,
       })),
     };
+  }
+
+  @Get(':id/token')
+  @RequirePermissions(PERMISSIONS.ORDERS_MANAGE)
+  @RequireStepUp()
+  @ApiOperation({ summary: 'Reveal the token of a delivered order (support; audited)' })
+  async token(@CurrentUser() actor: Principal, @Param('id', new ParseUUIDPipe()) id: string) {
+    const out = await this.orders.token(null, id);
+    await this.audit.record({
+      action: 'order.token.reveal',
+      actorId: actor.userId,
+      actorType: 'STAFF',
+      entityType: 'order',
+      entityId: id,
+    });
+    return out;
   }
 
   @Post(':id/requery')

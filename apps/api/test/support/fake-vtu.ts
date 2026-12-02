@@ -40,7 +40,8 @@ export class FakeVtuProvider implements VtuProviderAdapter {
 
 export const airtimeSpec: ServiceFulfilmentSpec = {
   serviceCode: 'AIRTIME',
-  validate(attributes) {
+  async validate(attributes) {
+    await Promise.resolve();
     const phone =
       typeof attributes.phone === 'string' ? normalizeNigerianPhone(attributes.phone) : null;
     if (!phone)

@@ -74,6 +74,17 @@ export const envSchema = z
     /** Gateways require an email; customers without one get <user-id>@<this domain>. */
     PAYMENT_FALLBACK_EMAIL_DOMAIN: z.string().min(3).default('customers.servora.ng'),
 
+    // ── VTU / bills providers (ADR-0006: the mock is development/test only) ──
+    VTPASS_API_KEY: z.string().optional(),
+    VTPASS_SECRET_KEY: z.string().optional(),
+    VTPASS_PUBLIC_KEY: z.string().optional(),
+    VTPASS_BASE_URL: z.url().default('https://sandbox.vtpass.com'),
+    VTU_MOCK_ENABLED: bool.default(false),
+    PROVIDER_BALANCE_CHECK_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
+    CATALOGUE_SYNC_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+    /** Customer verification (meter / smartcard) is reused for this long when placing the order. */
+    CUSTOMER_VERIFICATION_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(1800),
+
     // ── Background jobs ──
     OUTBOX_POLL_MS: z.coerce.number().int().min(20).max(60_000).default(1000),
     /** Delays between provider requery attempts for an unresolved transaction. */
@@ -113,6 +124,24 @@ export const envSchema = z
         code: 'custom',
         path: ['COOKIE_SECURE'],
         message: 'must be true outside development/test',
+      });
+    }
+    if (env.VTU_MOCK_ENABLED) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VTU_MOCK_ENABLED'],
+        message: `mock adapters are not allowed when APP_ENV=${env.APP_ENV}`,
+      });
+    }
+    if (
+      env.APP_ENV === 'production' &&
+      env.VTPASS_API_KEY &&
+      env.VTPASS_BASE_URL.includes('sandbox')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VTPASS_BASE_URL'],
+        message: 'sandbox URL configured in production',
       });
     }
     if (env.PAYSTACK_SECRET_KEY?.startsWith('sk_test_') && env.APP_ENV === 'production') {

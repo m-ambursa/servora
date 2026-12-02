@@ -1,0 +1,8 @@
+{
+  "code": "040",
+  "content": {
+    "transactions": { "status": "reversed", "transactionId": "17416008419488728417291835" }
+  },
+  "response_description": "TRANSACTION REVERSAL",
+  "requestId": "__REQUEST_ID__"
+}

@@ -2,7 +2,7 @@
 
 A Nigerian digital-services platform: airtime, data, electricity, cable TV, plus assisted CAC registration, NIN assistance (through licensed NIMC partners) and affidavit services, available through WhatsApp, a customer web app, an agent/reseller portal and an admin dashboard.
 
-> **Status:** Phase 2 (core infrastructure) complete: orders, payments (Paystack/Monnify), double-entry ledger, wallets, refunds, background jobs. See the [Phase 2 report](docs/phase-reports/phase-2.md) ([Phase 1](docs/phase-reports/phase-1.md)).
+> **Status:** Phase 3 (digital services) complete: airtime, data, electricity and cable TV through a VTpass adapter (awaiting sandbox keys), catalogue sync, meter and smartcard verification, and provider float tracking, on top of Phase 2's orders, payments, ledger, wallets and refunds. See the [Phase 3 report](docs/phase-reports/phase-3.md) ([Phase 2](docs/phase-reports/phase-2.md), [Phase 1](docs/phase-reports/phase-1.md)).
 
 ## Documentation
 

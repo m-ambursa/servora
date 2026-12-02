@@ -1,0 +1,24 @@
+{
+  "code": "000",
+  "content": {
+    "transactions": {
+      "status": "delivered",
+      "product_name": "Ikeja Electric Payment - IKEDC",
+      "unique_element": "1111111111111",
+      "unit_price": 2000,
+      "quantity": 1,
+      "commission": 20,
+      "total_amount": 1980,
+      "type": "Electricity Bill",
+      "transactionId": "17416008419488728417291830",
+      "amount": 2000
+    }
+  },
+  "response_description": "TRANSACTION SUCCESSFUL",
+  "requestId": "__REQUEST_ID__",
+  "amount": 2000,
+  "purchased_code": "Token : 2671 2045 3302 7712 4466",
+  "mainToken": "26712045330277124466",
+  "mainTokenUnits": "79.9",
+  "units": "79.9 kWh"
+}

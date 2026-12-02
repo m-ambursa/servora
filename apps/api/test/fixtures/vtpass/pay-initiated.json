@@ -1,0 +1,8 @@
+{
+  "code": "000",
+  "content": {
+    "transactions": { "status": "initiated", "transactionId": "17416008419488728417291833" }
+  },
+  "response_description": "TRANSACTION SUCCESSFUL",
+  "requestId": "__REQUEST_ID__"
+}

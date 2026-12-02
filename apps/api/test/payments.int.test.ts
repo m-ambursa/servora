@@ -165,8 +165,10 @@ describe('scenario 1: successful payment', () => {
     const final = await ctx.prisma.order.findUniqueOrThrow({ where: { id: order.id } });
     expect(final.status).toBe('SUCCESS');
     expect(
-      fx.providerA.purchases.filter((p) =>
-        p.requestId.startsWith(order.orderNumber.replace('SVR-', 'S')),
+      fx.providerA.purchases.filter(
+        (p) =>
+          /^\d{12}S/.test(p.requestId) &&
+          p.requestId.includes(order.orderNumber.replace('SVR-', 'S')),
       ),
     ).toHaveLength(1);
   });

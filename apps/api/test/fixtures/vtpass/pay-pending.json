@@ -1,0 +1,8 @@
+{
+  "code": "099",
+  "content": {
+    "transactions": { "status": "pending", "transactionId": "17416008419488728417291832" }
+  },
+  "response_description": "TRANSACTION IS PROCESSING",
+  "requestId": "__REQUEST_ID__"
+}

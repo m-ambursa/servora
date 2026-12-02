@@ -361,14 +361,19 @@ enum ProviderStatus {
 }
 
 model ServiceProvider {
-  id           String         @id @default(uuid(7)) @db.Uuid
-  code         String         @unique @db.VarChar(64)
-  name         String         @db.VarChar(120)
-  status       ProviderStatus @default(DISABLED)
+  id                      String         @id @default(uuid(7)) @db.Uuid
+  code                    String         @unique @db.VarChar(64)
+  name                    String         @db.VarChar(120)
+  status                  ProviderStatus @default(DISABLED)
   /// e.g. {"airtime":true,"data":true,"electricity":true}
-  capabilities Json           @default("{}")
-  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  capabilities            Json           @default("{}")
+  /// Balance reported by the provider at the last check (kobo).
+  lastBalanceKobo         BigInt?        @map("last_balance_kobo")
+  balanceCheckedAt        DateTime?      @map("balance_checked_at") @db.Timestamptz
+  /// Alert when the reported balance falls below this (kobo). Null = no alert.
+  lowBalanceThresholdKobo BigInt?        @map("low_balance_threshold_kobo")
+  createdAt               DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
   routes               ProductProviderRoute[]
   providerTransactions ProviderTransaction[]
@@ -636,6 +641,10 @@ model ProviderTransaction {
   status            ProviderTxnStatus @default(PENDING)
   /// Electricity token etc., AES-256-GCM encrypted.
   tokenEnc          String?           @map("token_enc")
+  /// Electricity units etc. (not sensitive).
+  units             String?           @map("units") @db.VarChar(32)
+  /// Amount the provider actually charged us, when reported (kobo).
+  costKobo          BigInt?           @map("cost_kobo")
   requestRedacted   Json?             @map("request_redacted")
   responseRedacted  Json?             @map("response_redacted")
   latencyMs         Int?              @map("latency_ms")

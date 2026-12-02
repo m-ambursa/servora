@@ -61,9 +61,36 @@ Services are seeded inactive. A product can only be ordered when all of these ho
 1. The service is active (`PATCH /admin/catalogue/services/:id`).
 2. The product has an approved price (`POST /admin/catalogue/products/:id/pricing`, then a second admin approves under `/admin/approvals`).
 3. The product has a route to an active provider (`PUT /admin/catalogue/products/:id/routes/:providerId`).
-4. A provider adapter for that provider is registered. Real adapters arrive in Phase 3.
+4. A provider adapter for that provider is registered (VTpass when its keys are set, or the development mock).
 
-Until then, orders return 422 `SERVICE_UNAVAILABLE`. The integration tests register scripted fake providers (`apps/api/test/support/fake-vtu.ts`).
+Otherwise orders return 422 `SERVICE_UNAVAILABLE`.
+
+### VTU and bills in development (Phase 3)
+
+Without VTpass keys, use the mock provider:
+
+```bash
+# apps/api/.env
+VTU_MOCK_ENABLED=true
+```
+
+Then, as a super admin:
+1. Activate the services (`PATCH /admin/catalogue/services/:id` with `isActive: true`).
+2. `POST /admin/providers/catalogue-sync` creates products and routes from the provider. New products have no price and are hidden from `GET /services/:id/products`.
+3. Price them in bulk: `POST /admin/catalogue/pricing/bulk` (for example `{"serviceId": "...", "audience": "CUSTOMER", "mode": "DISCOUNT_BPS", "bps": 100, "reason": "..."}`), then a second admin approves under `/admin/approvals`.
+4. Electricity and cable need `POST /services/verify-customer` before ordering (the answer is cached for `CUSTOMER_VERIFICATION_TTL_SECONDS`).
+
+The mock's behaviour depends on the last four digits of the phone, meter or smartcard number:
+
+| Ending | Behaviour |
+|---|---|
+| `0001` | Purchase fails |
+| `0002` | Timeout; the requery finds it delivered |
+| `0003` | Pending; the requery finds it delivered |
+| `0000` | Customer verification fails |
+| anything else | Delivered (prepaid electricity returns a `MOCK-…` token) |
+
+With VTpass sandbox keys, set the three `VTPASS_*` keys and enable the `VTPASS` provider (`POST /admin/catalogue/providers/:id/status`, step-up). The integration tests run the real VTpass adapter against a local fake server (`apps/api/test/support/fake-vtpass.ts`).
 
 ## Checks (same as CI)
 

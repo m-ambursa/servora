@@ -1,0 +1,28 @@
+{
+  "response_description": "000",
+  "content": {
+    "ServiceName": "MTN Data",
+    "serviceID": "mtn-data",
+    "convinience_fee": "0 %",
+    "varations": [
+      {
+        "variation_code": "mtn-10mb-100",
+        "name": "N100 100MB - 24 hrs",
+        "variation_amount": "100.00",
+        "fixedPrice": "Yes"
+      },
+      {
+        "variation_code": "mtn-50mb-200",
+        "name": "N200 200MB - 2 days",
+        "variation_amount": "200.00",
+        "fixedPrice": "Yes"
+      },
+      {
+        "variation_code": "mtn-odd-amount",
+        "name": "Odd plan",
+        "variation_amount": "99.50",
+        "fixedPrice": "Yes"
+      }
+    ]
+  }
+}

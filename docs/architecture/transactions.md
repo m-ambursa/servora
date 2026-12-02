@@ -74,6 +74,13 @@ flowchart TD
 - Provider failover across a product's route list is only allowed after confirmed failure.
 - Provider credentials, raw request/response (redacted) and latency are stored per attempt.
 
+**As built (Phase 3):**
+- **Request ids** are `YYYYMMDDHHmm` (Africa/Lagos) + order number + `A{attempt}`, e.g. `202612022115S7K2M9Q4X1A1`. VTpass requires the date prefix. The id is fixed for an attempt; requeries reuse it.
+- **Requery saying "not found"** (VTpass `015`) is trusted only once the attempt is 10 minutes old. Before that it counts as unknown, because a provider may not have indexed a request it just received. After that the attempt is `FAILED`, and failover or a refund follows.
+- **Paid but not finished**: prepaid electricity reported delivered without a token stays pending and is requeried.
+- **Settlement at actual cost**: the provider-reported charge (`provider_transactions.cost_kobo`, VTpass `total_amount`) is booked to `PROVIDER_FLOAT` when present and plausible (above 0 and no more than 110% of face value). Otherwise the route's configured cost is used. Any difference from the route cost shows up in `SERVICE_MARGIN`.
+- **Low provider float**: a purchase declined for low balance (VTpass `018`) is a definitive failure and triggers failover. It also raises `provider.low_balance`, at most once an hour per provider.
+
 ## 4. Double-entry ledger
 
 ### 4.1 Model
@@ -186,6 +193,9 @@ The transactional outbox (`outbox_events`) is written in the same database trans
 | `refund.process`, `refund.status`, `refund.webhook` | `refunds` | 5, exp | refund `FAILED` (retryable by finance) |
 | `payments.sweep` | `maintenance` | repeatable every `SWEEPER_INTERVAL_SECONDS` | — |
 | `ledger.invariants` | `maintenance` | repeatable daily, also `POST /admin/reconciliation/ledger-invariants` | — |
+| `catalogue.sync` | `maintenance` | repeatable every `CATALOGUE_SYNC_HOURS`, also `POST /admin/providers/catalogue-sync` | — |
+| `provider.balance_check` | `maintenance` | repeatable every `PROVIDER_BALANCE_CHECK_SECONDS`, also `POST /admin/providers/balance-check` | — |
+| `provider.low_balance` | `maintenance` | warning log and audit entry (staff notifications in Phase 4) | dead-letter |
 | `order.completed`, `order.failed`, `refund.completed` | — | consumed by notifications in Phase 4 (marked as having no handler until then) | — |
 
 **What the sweeper does**:
@@ -206,6 +216,6 @@ These endpoints replace Bull Board, which would add a second UI and auth surface
 ## 9. Reconciliation
 
 - **Payments**: hourly, compare `payment_records` with gateway transaction listings; daily, match gateway settlement reports to `BANK:OPERATING` postings.
-- **Providers**: daily, compare successful `provider_transactions` with provider statements; compare `PROVIDER_FLOAT` ledger balance with provider-reported balance.
+- **Providers**: daily, compare successful `provider_transactions` with provider statements; compare `PROVIDER_FLOAT` ledger balance with provider-reported balance. Phase 3 stores the reported balance (`service_providers.last_balance_kobo`) and shows ledger vs reported at `GET /admin/providers/:id/float`. Float top-ups are recorded through maker–checker approval (`provider.float_topup`; key `approval:{id}`). Statement matching is not built yet.
 - **Ledger** (implemented in Phase 2): daily invariant check. It covers cached balance = Σ entries per account, trial balance, per-order escrow consistent with order status, and every successful gateway payment posted. Findings become `reconciliation_items`; finance resolves them via `POST /admin/reconciliation/items/:id/resolve`.
 Mismatches create `reconciliation_items` for finance to resolve (with audit trail).

@@ -47,7 +47,21 @@ export class CatalogueController {
     const service = await this.prisma.service.findUnique({
       where: { id },
       include: {
-        products: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] },
+        // Products without an effective customer price (e.g. freshly synced) are not shown.
+        products: {
+          where: {
+            isActive: true,
+            pricing: {
+              some: {
+                audience: 'CUSTOMER',
+                agentTier: null,
+                effectiveFrom: { lte: new Date() },
+                OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }],
+              },
+            },
+          },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        },
       },
     });
     if (!service?.isActive) throw AppError.notFound('SERVICE_NOT_FOUND', 'Service not found');
@@ -63,6 +77,7 @@ export class CatalogueController {
           code: p.code,
           name: p.name,
           networkOrBiller: p.networkOrBiller,
+          attributes: p.attributes,
           faceValueKobo: kobo(p.faceValueKobo),
           minAmountKobo: kobo(p.minAmountKobo),
           maxAmountKobo: kobo(p.maxAmountKobo),

@@ -14,5 +14,6 @@
 | [0010](0010-testing-strategy.md) | Testing strategy: real PostgreSQL & Redis for integration tests | Accepted |
 | [0011](0011-runtime-stack-and-esm.md) | Runtime stack versions, native ESM, Zod validation | Accepted |
 | [0012](0012-payments-fulfilment-boundaries.md) | No fabricated payment gateway; fulfilment registry; queue console instead of Bull Board | Accepted |
+| [0013](0013-vtu-provider-integration.md) | VTU provider integration: VTpass first, catalogue sync, verification cache, actual-cost settlement | Accepted |
 
 Template: Context → Decision → Consequences.

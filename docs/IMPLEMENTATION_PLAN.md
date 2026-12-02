@@ -66,7 +66,7 @@ Each phase ends with: summary, files created/modified, test results, outstanding
 - (8) 50 concurrent debits on one wallet → final balance exact, never negative, no deadlocks.
 - Webhook signature: tampered body/invalid signature rejected; frontend "success" redirect alone never marks paid; amount mismatch flagged.
 
-### Phase 3 — Digital services
+### Phase 3 — Digital services ✅ complete ([report](phase-reports/phase-3.md))
 
 **Scope**: VTU/bills provider adapter (sandbox) + mock; airtime (network detection hint, min/max), data (plan sync job + cached catalogue + admin overrides), electricity (DisCo list, prepaid/postpaid, meter verification with cache, encrypted token storage and delivery), cable TV (DStv/GOtv/StarTimes, smartcard verification, bouquet catalogue, renew vs change). Fulfilment worker with requery schedule, provider failover after confirmed failure, REQUIRES_REVIEW handling, admin requery/resolve actions, provider float tracking and low-balance alerts.
 

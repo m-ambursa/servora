@@ -1,0 +1,13 @@
+{
+  "code": "000",
+  "content": {
+    "Customer_Name": "TEST DSTV",
+    "Status": "ACTIVE",
+    "Due_Date": "2027-01-15T00:00:00",
+    "Customer_Number": 8061522780,
+    "Customer_Type": "DSTV",
+    "Current_Bouquet": "DStv Compact N10500 + Xtraview",
+    "Renewal_Amount": 10500,
+    "WrongBillersCode": false
+  }
+}

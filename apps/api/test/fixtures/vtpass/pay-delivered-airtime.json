@@ -1,0 +1,23 @@
+{
+  "code": "000",
+  "content": {
+    "transactions": {
+      "status": "delivered",
+      "product_name": "MTN Airtime VTU",
+      "unique_element": "08011111111",
+      "unit_price": 100,
+      "quantity": 1,
+      "commission": 3,
+      "total_amount": 97,
+      "type": "Airtime Recharge",
+      "phone": "08011111111",
+      "transactionId": "17415980564672211596777904",
+      "amount": 100
+    }
+  },
+  "response_description": "TRANSACTION SUCCESSFUL",
+  "requestId": "__REQUEST_ID__",
+  "amount": 100,
+  "transaction_date": "2026-12-02T20:15:56.000000Z",
+  "purchased_code": ""
+}

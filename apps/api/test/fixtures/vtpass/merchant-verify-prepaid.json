@@ -1,0 +1,12 @@
+{
+  "code": "000",
+  "content": {
+    "Customer_Name": "TESTMETER1",
+    "Address": "ABULE - EGBA BU ABULE",
+    "Meter_Number": "1111111111111",
+    "Customer_Account_Type": "NMD",
+    "Meter_Type": "PREPAID",
+    "WrongBillersCode": false,
+    "Min_Purchase_Amount": 900
+  }
+}

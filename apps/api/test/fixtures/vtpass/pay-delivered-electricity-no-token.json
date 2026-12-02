@@ -1,0 +1,16 @@
+{
+  "code": "000",
+  "content": {
+    "transactions": {
+      "status": "delivered",
+      "product_name": "Ikeja Electric Payment - IKEDC",
+      "total_amount": 1980,
+      "transactionId": "17416008419488728417291831",
+      "amount": 2000
+    }
+  },
+  "response_description": "TRANSACTION SUCCESSFUL",
+  "requestId": "__REQUEST_ID__",
+  "amount": 2000,
+  "purchased_code": ""
+}

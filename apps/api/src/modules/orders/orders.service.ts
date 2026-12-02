@@ -1,3 +1,4 @@
+import { EncryptionService } from '../../common/crypto/encryption.service.js';
 import { randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { lockRow } from '../../common/db/locks.js';
@@ -48,6 +49,7 @@ export class OrdersService {
     private readonly feed: ActivityFeedService,
     private readonly outbox: OutboxService,
     private readonly wallets: WalletService,
+    private readonly crypto: EncryptionService,
   ) {}
 
   private async audience(userId: string) {
@@ -99,9 +101,23 @@ export class OrdersService {
     const product = await this.prisma.serviceProduct.findUniqueOrThrow({
       where: { id: input.productId },
     });
-    const { attributes, beneficiary } = this.registry
+    const orderingUser = await this.prisma.user.findUniqueOrThrow({
+      where: { id: user.userId },
+      select: { phone: true },
+    });
+    const { attributes, beneficiary } = await this.registry
       .spec(service.code)!
-      .validate(input.attributes, product);
+      .validate(input.attributes, {
+        product: {
+          id: product.id,
+          code: product.code,
+          networkOrBiller: product.networkOrBiller,
+          attributes: (product.attributes ?? {}) as Record<string, unknown>,
+          faceValueKobo: product.faceValueKobo,
+        },
+        amountKobo: input.amountKobo,
+        userPhone: orderingUser.phone,
+      });
     const expiryMinutes = await this.settings.get('orders.payment_expiry_minutes');
 
     try {
@@ -275,6 +291,26 @@ export class OrdersService {
     return { rows: rows.map((o) => toOrderDto(o, o.items, o.service.name)), total };
   }
 
+  /**
+   * Decrypted token (electricity PIN etc.) of a delivered order. `userId` null = staff access
+   * (the controller enforces the permission and audits it).
+   */
+  async token(userId: string | null, orderId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, ...(userId ? { userId } : {}) },
+      include: { providerTransactions: { where: { status: 'SUCCESS' } } },
+    });
+    if (!order) throw AppError.notFound('ORDER_NOT_FOUND', 'Order not found');
+    const ptx = order.providerTransactions.find((p) => p.tokenEnc !== null);
+    if (!ptx?.tokenEnc) throw AppError.notFound('TOKEN_NOT_AVAILABLE', 'This order has no token');
+    return {
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      token: this.crypto.decrypt(ptx.tokenEnc, `token:${ptx.id}`),
+      units: ptx.units,
+    };
+  }
+
   async get(userId: string, orderId: string) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, userId },
@@ -287,6 +323,7 @@ export class OrdersService {
     });
     if (!order) throw AppError.notFound('ORDER_NOT_FOUND', 'Order not found');
     return {
+      units: order.providerTransactions.find((p) => p.units)?.units ?? null,
       ...toOrderDto(order, order.items, order.service.name),
       hasToken: order.providerTransactions.some((p) => p.tokenEnc !== null),
       history: order.statusHistory.map((h) => ({
