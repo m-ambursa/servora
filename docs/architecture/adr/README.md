@@ -1,0 +1,16 @@
+# Architecture Decision Records
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-modular-monolith.md) | Modular monolith (NestJS) with separate API and worker processes | Accepted |
+| [0002](0002-monorepo-pnpm.md) | pnpm-workspace monorepo | Accepted |
+| [0003](0003-money-representation.md) | Money as integer kobo (`BIGINT`), strings over JSON | Accepted |
+| [0004](0004-auth-sessions.md) | Short-lived JWT + rotating refresh tokens in HttpOnly cookies | Accepted |
+| [0005](0005-outbox-and-jobs.md) | Transactional outbox + BullMQ; PostgreSQL is the source of truth | Accepted |
+| [0006](0006-provider-adapters.md) | Provider adapter interfaces; mocks forbidden outside dev/test | Accepted |
+| [0007](0007-separate-admin-app.md) | Admin dashboard as a separate Next.js app | Accepted |
+| [0008](0008-double-entry-ledger.md) | Database-enforced double-entry ledger with cached balances | Accepted |
+| [0009](0009-whatsapp-payments.md) | WhatsApp payments via hosted checkout / signed web confirmation | Proposed — needs product sign-off |
+| [0010](0010-testing-strategy.md) | Testing strategy: real PostgreSQL & Redis for integration tests | Accepted |
+
+Template: Context → Decision → Consequences.

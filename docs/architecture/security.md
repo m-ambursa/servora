@@ -1,0 +1,56 @@
+# Security Architecture
+
+## 1. Threat model (summary)
+
+| Asset | Main threats | Primary controls |
+|---|---|---|
+| Wallet & ledger balances | Double-spend races, forged payment confirmations, insider adjustments | Row locks + DB CHECKs, server-side PSP verification, maker–checker, append-only ledger |
+| Payment webhooks | Spoofed/replayed events | HMAC verification on raw body, event-id dedupe, verify-with-gateway before applying |
+| WhatsApp webhook | Spoofed messages, replay, flooding | `X-Hub-Signature-256`, wamid dedupe, per-number rate limits |
+| Accounts | Credential stuffing, session theft, SIM-swap OTP abuse | Argon2id, lockout & throttling, rotating refresh tokens with reuse detection, step-up auth |
+| Staff accounts | Phishing, privilege misuse | Mandatory TOTP, least-privilege permissions, audit logs, optional IP allow-list for admin origin |
+| Personal data (NIN, IDs, documents) | Leakage via logs, messages, storage | Field encryption, private storage + short presigned URLs, log redaction, data minimisation |
+| Provider/PSP credentials | Leakage from repo or logs | Env/secret manager only, never logged, secret scanning in CI |
+
+## 2. Authentication
+
+- Passwords: **Argon2id** (memory ≥ 19 MiB, t=2, p=1), min length 8 + breached-password-list check (offline top list).
+- Customer login identifiers: phone (E.164 `+234…`) and/or email. Phone verified by OTP (6 digits, 5-minute expiry, hashed at rest, 5 attempts, resend throttled).
+- Tokens: access JWT (EdDSA or HS512, 15-minute TTL, `kid` header to allow key rotation) + opaque refresh token (256-bit, SHA-256 hashed in `sessions`), rotated on every use; presenting a used token revokes the session family.
+- Web: tokens in `HttpOnly; Secure; SameSite=Lax` cookies (`__Host-` prefix); CSRF double-submit token on state-changing requests. Mobile/integration clients may use `Authorization: Bearer`.
+- Staff: TOTP 2FA mandatory (enrolment forced at first login), recovery codes hashed; step-up (re-enter TOTP) for sensitive actions, valid 5 minutes.
+- Transaction PIN for wallet debits (Argon2id, lockout).
+
+## 3. Authorization
+
+- RBAC tables: `roles`, `permissions`, `role_permissions`, `user_roles`. Permission strings `resource:action`.
+- `@RequirePermissions('refunds:approve')` + global `PermissionsGuard`; deny by default (routes without a declared policy fail closed except those explicitly marked `@Public()`).
+- Resource ownership checks in services (a customer can only read their own orders/documents; an agent only their own sales).
+- Maker–checker for: manual wallet adjustments, refunds above threshold, provider float postings, role grants to staff, pricing publication.
+
+## 4. Input/output hardening
+
+- Global `ValidationPipe` (whitelist, forbidNonWhitelisted, transform) with class-validator DTOs on the API; shared Zod schemas on the frontend.
+- Prisma parameterised queries only; raw SQL limited to the ledger/locking layer using tagged templates (`$queryRaw`), never string concatenation.
+- Helmet secure headers; strict CSP on admin app; React escaping + no `dangerouslySetInnerHTML` on user content.
+- Centralised exception filter returns RFC 7807-style problem JSON without stack traces; correlation ID included.
+- Rate limiting: Nginx `limit_req` at the edge + `@nestjs/throttler` with Redis storage (stricter buckets for login, OTP, verify-meter, purchase).
+- File uploads: presigned PUT to a quarantine prefix, allow-listed MIME types (PDF, JPEG, PNG), max size, magic-byte check, malware scan before the file becomes available.
+
+## 5. Data protection (NDPA 2023)
+
+- Data minimisation per service; retention schedule in `system_settings` with scheduled purge/anonymisation jobs.
+- Field-level encryption (AES-256-GCM, envelope keys, `key_version` column) for NIN, BVN-like identifiers, dates of birth on ID-related requests; HMAC blind index for exact-match lookup.
+- Logs: pino redaction of `password`, `pin`, `token`, `nin`, `authorization`, card data, phone (masked).
+- Consent and privacy notice acceptance recorded with version and timestamp; data-subject export/delete requests handled via support workflow.
+- No card data ever touches Servora (hosted checkout only) — keeps PCI-DSS scope minimal.
+
+## 6. Audit
+
+`audit_logs`: actor, actor role, action, entity type/id, before/after (redacted), IP, user agent, correlation ID, timestamp. Append-only (trigger), written in the same DB transaction as the change it records. All admin reads of sensitive data (documents, NIN) are also logged.
+
+## 7. Secrets and environments
+
+- `.env.example` documents every variable; real `.env*` files are git-ignored. CI runs secret scanning (gitleaks).
+- Separate keys per environment; staging uses sandbox credentials only; production boot fails if any mock adapter or sandbox base URL is configured.
+- Backups encrypted at rest; restore tested on a schedule (runbook in Phase 7).
