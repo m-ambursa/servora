@@ -35,6 +35,36 @@ With `SMS_PROVIDER=mock` no SMS is sent; OTPs are only held in memory by the moc
 4. `POST /api/v1/auth/mfa/totp/enable` with a code → store the recovery codes.
 5. Admin endpoints are now available; sensitive ones also need `POST /api/v1/auth/step-up` within the last 5 minutes.
 
+## Background worker (Phase 2)
+
+Payments, fulfilment, refunds and the sweeper run in a separate process from the same build:
+
+```bash
+pnpm --filter @servora/api start:worker      # or: docker compose --profile app up worker
+```
+
+The API only writes outbox rows. The worker relays them to BullMQ queues and runs the handlers. Without a running worker:
+- Paid orders stay `PAID`.
+- Webhooks are stored but not applied.
+
+Queue status is at `GET /api/v1/admin/jobs/queues` (`jobs:read`).
+
+### Payments in development
+
+- Set `PAYSTACK_SECRET_KEY` to a Paystack **test** key (`sk_test_…`), then point the dashboard webhook URL at `<API>/api/v1/webhooks/paystack` (use a tunnel such as `cloudflared` locally).
+- With no key, `POST /orders/:id/pay` returns 503 `PAYMENT_GATEWAY_NOT_CONFIGURED`. There is no fake gateway (ADR-0012).
+- Monnify works the same way with `MONNIFY_*` and webhook path `/api/v1/webhooks/monnify` (sandbox validation pending).
+
+### Selling a service
+
+Services are seeded inactive. A product can only be ordered when all of these hold:
+1. The service is active (`PATCH /admin/catalogue/services/:id`).
+2. The product has an approved price (`POST /admin/catalogue/products/:id/pricing`, then a second admin approves under `/admin/approvals`).
+3. The product has a route to an active provider (`PUT /admin/catalogue/products/:id/routes/:providerId`).
+4. A provider adapter for that provider is registered. Real adapters arrive in Phase 3.
+
+Until then, orders return 422 `SERVICE_UNAVAILABLE`. The integration tests register scripted fake providers (`apps/api/test/support/fake-vtu.ts`).
+
 ## Checks (same as CI)
 
 ```bash

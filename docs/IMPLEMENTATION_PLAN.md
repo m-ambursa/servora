@@ -52,9 +52,9 @@ Each phase ends with: summary, files created/modified, test results, outstanding
 - Integration: migrations apply cleanly; DB rejects unbalanced ledger transaction, ledger UPDATE/DELETE, negative wallet balance.
 - API: register/login/refresh/reuse-detection/logout; OTP throttling; staff without TOTP cannot access admin routes; **unauthorised administrator action → 403 and audit entry** (critical scenario 9); validation errors return problem JSON.
 
-### Phase 2 — Core infrastructure
+### Phase 2 — Core infrastructure ✅ complete ([report](phase-reports/phase-2.md))
 
-**Scope**: catalogue & pricing (admin CRUD with maker–checker publish), orders + state machine + idempotency middleware, payments (Paystack + Monnify adapters, initialise/verify/webhooks/sweeper), ledger service + wallet service (funding, debit with PIN, credit, reversal), refunds, transactional outbox + relay, BullMQ setup (queues, DLQ, backoff, job IDs), Bull Board (admin), reconciliation skeleton, nightly ledger invariant job.
+**Scope**: catalogue & pricing (admin CRUD with maker–checker publish), orders + state machine + idempotency middleware, payments (Paystack + Monnify adapters, initialise/verify/webhooks/sweeper), ledger service + wallet service (funding, debit with PIN, credit, reversal), refunds, transactional outbox + relay, BullMQ setup (queues, DLQ, backoff, job IDs), admin queue endpoints (in place of Bull Board, see report), reconciliation skeleton, nightly ledger invariant job.
 
 **Tests / acceptance** (critical scenarios)
 - (1) Successful payment → order PAID → fulfilment job enqueued exactly once (fulfilment via mock VTU here).

@@ -33,16 +33,23 @@ Rules:
 
 ## 2. Payment flow
 
-1. `POST /payments/initialize {orderId}` → creates `payment_records` row (`INITIALIZED`, our unique `reference`, expected amount) and calls the gateway. A second call for the same order returns the existing open payment.
+1. `POST /orders/:id/pay {gateway?}` (or `POST /wallet/fund {amountKobo}`; both require `Idempotency-Key`) → creates `payment_records` row (`INITIALIZED`, our unique `reference`, expected amount) and calls the gateway. A second call for the same order returns the existing open payment.
 2. Customer pays on the gateway's hosted page.
-3. Signals arrive by **any** of: webhook, the customer's redirect (`GET /payments/:reference/verify`), or the scheduled pending-payment sweeper. All three call the same `PaymentVerificationService.verify(reference)`:
+3. Signals arrive by **any** of: webhook, the customer's redirect (`GET /payments/:reference/verify`), or the scheduled pending-payment sweeper. All three call the same `PaymentsService.verify(reference)`:
    - Calls the gateway's verify API (the only trusted source).
    - Checks: status successful, **amount ≥ expected**, currency `NGN`, reference matches, not already applied.
    - In one DB transaction: lock payment row (`FOR UPDATE`), mark `SUCCESS`, post ledger entries, move order `PENDING_PAYMENT → PAID`, write outbox event `order.paid`.
    - Idempotent: re-running for an already-`SUCCESS` payment is a no-op.
 4. Webhooks: raw-body HMAC-SHA512 verification (`x-paystack-signature` with the Paystack secret key; `monnify-signature` with the Monnify client secret), constant-time comparison, persisted to `webhook_events` with a unique `(provider, event_id)`; duplicates return 200 without reprocessing.
 
-Over-payment is credited to wallet/refunded and flagged; under-payment leaves the order unpaid and flags `REQUIRES_REVIEW` on the payment.
+Amount and state handling (as implemented):
+- **Overpayment**: the order is paid, and the excess goes to `REFUNDS_PAYABLE` with an automatic refund.
+- **Underpayment**: the order stays `PENDING_PAYMENT`, and the payment is set to `REQUIRES_REVIEW`. The money received goes to `REFUNDS_PAYABLE` with a refund, and the customer can pay again.
+- **Payment for a cancelled or already-paid order**: handled like underpayment, with the full amount refunded.
+- **Currency mismatch**: the payment is set to `REQUIRES_REVIEW` with **no** ledger posting.
+- **Gateway unreachable**: nothing changes; the customer gets 202 `PAYMENT_VERIFICATION_UNAVAILABLE`, and the sweeper retries.
+- **Abandoned payment**: a payment can still be applied if the gateway later reports success.
+- **No mock gateway**: a gateway without credentials returns 503 `PAYMENT_GATEWAY_NOT_CONFIGURED`.
 
 ## 3. Fulfilment, timeouts and requery
 
@@ -108,15 +115,20 @@ flowchart TD
 | Card payment verified | PSP_CLEARING 1,000 | ORDER_ESCROW 1,000 |
 | Wallet funding verified | PSP_CLEARING X | WALLET:user X |
 | Wallet purchase | WALLET:user 1,000 | ORDER_ESCROW 1,000 |
-| Fulfilment success | ORDER_ESCROW 1,000 | PROVIDER_FLOAT 970; SERVICE_MARGIN 30 |
+| Fulfilment success | ORDER_ESCROW 1,000 (+fee) | PROVIDER_FLOAT 970; SERVICE_MARGIN 30; SERVICE_FEES fee (a negative margin is a SERVICE_MARGIN debit) |
 | Fulfilment failed → refund to wallet | ORDER_ESCROW 1,000 | WALLET:user 1,000 |
 | Fulfilment failed → refund to card | ORDER_ESCROW 1,000 | REFUNDS_PAYABLE 1,000 |
 | Card refund settled by PSP | REFUNDS_PAYABLE 1,000 | PSP_CLEARING 1,000 |
 | Agent commission | AGENT_COMMISSION c | WALLET:agent c |
+| Overpayment (excess e) / underpayment / payment for a cancelled or already-paid order (amount u) | PSP_CLEARING e or u | REFUNDS_PAYABLE e or u (a refund with source `REFUNDS_PAYABLE` is raised) |
+| Refund to wallet | ORDER_ESCROW or REFUNDS_PAYABLE (the refund's `source`) | WALLET:user |
+| Approved manual wallet credit / debit | WALLET_ADJUSTMENTS / WALLET:user | WALLET:user / WALLET_ADJUSTMENTS |
 | Provider float top-up (manual, maker–checker) | PROVIDER_FLOAT y | BANK:OPERATING y |
 | PSP settlement | BANK:OPERATING n; PSP_FEES f | PSP_CLEARING n+f |
 
 Each posting uses a deterministic idempotency key (e.g. `order:{id}:settle`), so replays from retries are harmless.
+
+Implemented keys (Phase 2): `order:{id}:paid`, `order:{id}:settle`, `payment:{id}:funding`, `payment:{id}:unapplied`, `refund:{id}:wallet`, `refund:{id}:payable`, `refund:{id}:settled`, `wallet-adjustment:{approvalId}`. `LedgerService.post` locks the affected accounts in ascending id order (no deadlocks), pre-checks non-negative accounts (clear `INSUFFICIENT_BALANCE` error before the database CHECK would fire), and returns the existing transaction when a key is replayed. Provider float accounts `ASSET:PROVIDER_FLOAT:<provider code>` are created on first use.
 
 ## 5. Wallets
 
@@ -127,10 +139,28 @@ Each posting uses a deterministic idempotency key (e.g. `order:{id}:settle`), so
 
 ## 6. Refunds
 
-`refunds` rows: `PENDING_APPROVAL → APPROVED → PROCESSING → COMPLETED | FAILED`.
-- Automatic refunds (confirmed provider failure) go straight to `APPROVED` with destination = wallet (default when wallets are enabled) or original payment method.
-- Manual refunds and any refund above `refunds.auto_approve_max_kobo` require finance approval by someone other than the requester.
-- Refund amount can never exceed amount paid minus previous refunds (checked under row lock).
+`refunds` rows: `PENDING_APPROVAL → APPROVED → PROCESSING → COMPLETED | FAILED`, or `REJECTED`.
+
+- **Source** (`refunds.source`) says where the money comes from:
+  - `ORDER_ESCROW`: a paid order that was not delivered. Always the full order amount. The order moves to `REFUND_PENDING`, and to `REFUNDED` when the refund completes.
+  - `REFUNDS_PAYABLE`: money that was received but not applied (overpayment excess, underpayment, payment for a cancelled or already-paid order). The order status is not changed.
+- **Destination**:
+  - Wallet-paid orders are always refunded to the wallet.
+  - Otherwise the default comes from `refunds.default_destination`.
+  - `WALLET` falls back to `ORIGINAL_METHOD` while wallets are disabled for that user type.
+- **Approval**:
+  - System refunds (failed fulfilment, unapplied money) up to `refunds.auto_approve_max_kobo` are auto-approved.
+  - Staff-requested refunds always need approval (`refunds:approve` + step-up) by someone other than the requester.
+  - Rejecting an escrow refund moves the order to `REQUIRES_REVIEW`.
+- **Cap**: refunds can never exceed what was paid. Cumulative active refunds per order and source are checked under the order row lock.
+- **Original method**:
+  1. Escrow → REFUNDS_PAYABLE.
+  2. Gateway refund call.
+  3. Confirmation from the API response, a webhook-triggered status check, or the scheduled status check.
+  4. REFUNDS_PAYABLE → PSP_CLEARING.
+- **Unknown outcome**: a timeout on the gateway refund call is never re-sent blindly; the status check asks the gateway.
+  - If the gateway has no record of the refund, it is marked `FAILED` and is safe to retry (`POST /admin/refunds/:id/retry`).
+- **Phase 2 limit**: refunds of already delivered (`SUCCESS`) orders, such as goodwill, use wallet adjustments rather than refunds.
 
 ## 7. Commissions and agent pricing
 
@@ -142,23 +172,40 @@ Two mechanisms, configurable per product/agent tier via `commission_rules`:
 
 ## 8. Background jobs
 
-| Queue | Job id (dedupe) | Attempts / backoff | On final failure |
-|---|---|---|---|
-| `payment-verify` | `pv:{reference}` | 6, exp from 10s | payment `REQUIRES_REVIEW`, alert |
-| `fulfilment` | `fulfil:{orderId}` | 1 (no retry — requery decides) | n/a |
-| `provider-requery` | `rq:{attemptId}:{n}` | scheduled steps 30s→2m→5m→15m→1h | order `REQUIRES_REVIEW` |
-| `refunds` | `refund:{refundId}` | 5, exp | refund `FAILED`, finance alert |
-| `commissions` | `comm:{orderId}` | 5, exp | DLQ |
-| `notifications` | `notif:{notificationId}` | 5, exp | notification `FAILED` |
-| `whatsapp-inbound` | `wa:{wamid}` | 3 | DLQ, apology message |
-| `outbox-relay` | repeatable | — | — |
-| `reconciliation` | repeatable (hourly PSP, daily provider, nightly ledger) | 3 | alert |
+The transactional outbox (`outbox_events`) is written in the same database transaction as the state change. The relay moves due rows to BullMQ:
+- It runs in the worker process and polls every `OUTBOX_POLL_MS`.
+- It uses `FOR UPDATE SKIP LOCKED`.
+- The BullMQ job id is `ob-{outboxId}`, so a crash between enqueue and commit cannot create two jobs.
+- `available_at` delays scheduled work, such as requeries.
 
-Workers re-read state from PostgreSQL and act only if the state still requires it (idempotent consumers). Exhausted jobs are copied to a `dead-letter` queue with context and surfaced in the admin dashboard.
+| Topic | Queue | Attempts / backoff | On final failure |
+|---|---|---|---|
+| `payment.verify` (from webhooks) | `payments` | `PAYMENT_VERIFY_ATTEMPTS`, exp from 5s | dead-letter; the sweeper keeps re-verifying |
+| `order.paid` | `fulfilment` | 5, exp (the handler is idempotent: CAS `PAID → PROCESSING`) | dead-letter; the sweeper re-enqueues stuck `PAID` orders |
+| `provider.requery` | `requery` | scheduled by `REQUERY_SCHEDULE_SECONDS` (default 30s, 2m, 5m, 15m, 1h) | order `REQUIRES_REVIEW` |
+| `refund.process`, `refund.status`, `refund.webhook` | `refunds` | 5, exp | refund `FAILED` (retryable by finance) |
+| `payments.sweep` | `maintenance` | repeatable every `SWEEPER_INTERVAL_SECONDS` | — |
+| `ledger.invariants` | `maintenance` | repeatable daily, also `POST /admin/reconciliation/ledger-invariants` | — |
+| `order.completed`, `order.failed`, `refund.completed` | — | consumed by notifications in Phase 4 (marked as having no handler until then) | — |
+
+**What the sweeper does**:
+- Re-verifies open payments older than 2 minutes.
+- Abandons payments still unpaid after 24 hours.
+- Cancels expired `PENDING_PAYMENT` orders.
+- Converts provider attempts left `PENDING` by a crashed worker into the requery cycle (never a re-purchase).
+- Re-enqueues orders stuck in `PAID`.
+
+Workers re-read state from PostgreSQL and act only if the state still requires it. Exhausted jobs are copied to the `dead-letter` queue with context.
+
+Queue operations are available at:
+- `GET /admin/jobs/queues` and `GET /admin/jobs/dead-letter` (`jobs:read`).
+- `POST /admin/jobs/dead-letter/:id/retry` (`jobs:manage`, audited).
+
+These endpoints replace Bull Board, which would add a second UI and auth surface to secure. The admin app will render them in Phase 6.
 
 ## 9. Reconciliation
 
 - **Payments**: hourly, compare `payment_records` with gateway transaction listings; daily, match gateway settlement reports to `BANK:OPERATING` postings.
 - **Providers**: daily, compare successful `provider_transactions` with provider statements; compare `PROVIDER_FLOAT` ledger balance with provider-reported balance.
-- **Ledger**: nightly invariant check (§4.2).
+- **Ledger** (implemented in Phase 2): daily invariant check. It covers cached balance = Σ entries per account, trial balance, per-order escrow consistent with order status, and every successful gateway payment posted. Findings become `reconciliation_items`; finance resolves them via `POST /admin/reconciliation/items/:id/resolve`.
 Mismatches create `reconciliation_items` for finance to resolve (with audit trail).

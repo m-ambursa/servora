@@ -657,6 +657,14 @@ enum RefundDestination {
   ORIGINAL_METHOD
 }
 
+/// Ledger account the refunded money is taken from.
+enum RefundSource {
+  /// Customer funds held for a paid order (e.g. fulfilment failed).
+  ORDER_ESCROW
+  /// Money already set aside as owed back (overpayment, underpayment, payment for a cancelled order).
+  REFUNDS_PAYABLE
+}
+
 enum RefundStatus {
   PENDING_APPROVAL
   APPROVED
@@ -672,6 +680,7 @@ model Refund {
   paymentRecordId  String?           @map("payment_record_id") @db.Uuid
   amountKobo       BigInt            @map("amount_kobo")
   destination      RefundDestination
+  source           RefundSource      @default(ORDER_ESCROW)
   status           RefundStatus      @default(PENDING_APPROVAL)
   reason           String
   requestedById    String?           @map("requested_by") @db.Uuid

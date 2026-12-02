@@ -11,7 +11,11 @@ export type PrismaTx = Omit<
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor(config: AppConfig) {
-    super({ adapter: new PrismaPg({ connectionString: config.get('DATABASE_URL') }) });
+    super({
+      adapter: new PrismaPg({ connectionString: config.get('DATABASE_URL') }),
+      // Money transactions wait on row locks (wallets, orders); allow for queueing under contention.
+      transactionOptions: { maxWait: 10_000, timeout: 20_000 },
+    });
   }
 
   async onModuleDestroy(): Promise<void> {

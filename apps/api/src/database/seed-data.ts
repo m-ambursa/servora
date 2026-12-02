@@ -68,6 +68,13 @@ export const SYSTEM_LEDGER_ACCOUNTS: Array<{
   { code: 'EXPENSE:AGENT_COMMISSION', name: 'Agent commissions', type: 'EXPENSE' },
   { code: 'EXPENSE:PSP_FEES', name: 'Payment gateway fees', type: 'EXPENSE' },
   { code: 'EXPENSE:PARTNER_FEES', name: 'Partner fees', type: 'EXPENSE' },
+  // Counterpart for approved manual wallet credits/debits (goodwill, corrections).
+  {
+    code: 'EXPENSE:WALLET_ADJUSTMENTS',
+    name: 'Wallet adjustments',
+    type: 'EXPENSE',
+    allowNegative: true,
+  },
   { code: 'EQUITY:OWNER_CAPITAL', name: 'Owner capital', type: 'EQUITY', allowNegative: true },
 ];
 

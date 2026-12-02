@@ -58,6 +58,35 @@ describe('environment validation', () => {
     ).toEqual([]);
   });
 
+  it('rejects test payment keys and sandbox URLs in production, and parses the requery schedule', () => {
+    const prod = {
+      ...valid,
+      APP_ENV: 'production',
+      SMS_PROVIDER: 'termii',
+      TERMII_API_KEY: 'k',
+      TERMII_SENDER_ID: 'Servora',
+    };
+    expect(issues({ ...prod, PAYSTACK_SECRET_KEY: 'sk_test_abc' })).toContainEqual(
+      expect.stringMatching(/^PAYSTACK_SECRET_KEY/),
+    );
+    expect(issues({ ...prod, MONNIFY_API_KEY: 'MK_PROD_X' })).toContainEqual(
+      expect.stringMatching(/^MONNIFY_BASE_URL/),
+    );
+    expect(
+      issues({
+        ...prod,
+        MONNIFY_API_KEY: 'MK_PROD_X',
+        MONNIFY_BASE_URL: 'https://api.monnify.com',
+      }),
+    ).toEqual([]);
+    expect(
+      parseEnv({ ...valid, REQUERY_SCHEDULE_SECONDS: '10, 20,30' }).REQUERY_SCHEDULE_SECONDS,
+    ).toEqual([10, 20, 30]);
+    expect(issues({ ...valid, REQUERY_SCHEDULE_SECONDS: '10,abc' })).toContainEqual(
+      expect.stringMatching(/^REQUERY_SCHEDULE_SECONDS/),
+    );
+  });
+
   it('rejects weak or placeholder secrets and malformed keys without echoing values', () => {
     const weak = issues({
       ...valid,

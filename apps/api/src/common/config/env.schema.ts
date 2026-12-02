@@ -61,6 +61,30 @@ export const envSchema = z
     TERMII_BASE_URL: z.url().default('https://api.ng.termii.com'),
     TERMII_CHANNEL: z.enum(['dnd', 'generic', 'whatsapp']).default('dnd'),
 
+    // ── Payments (ADR-0006: no fabricated gateway; unset keys = gateway not configured) ──
+    PAYSTACK_SECRET_KEY: z.string().optional(),
+    PAYSTACK_BASE_URL: z.url().default('https://api.paystack.co'),
+    MONNIFY_API_KEY: z.string().optional(),
+    MONNIFY_SECRET_KEY: z.string().optional(),
+    MONNIFY_CONTRACT_CODE: z.string().optional(),
+    MONNIFY_BASE_URL: z.url().default('https://sandbox.monnify.com'),
+    DEFAULT_PAYMENT_GATEWAY: z.enum(['PAYSTACK', 'MONNIFY']).default('PAYSTACK'),
+    /** Where the gateway sends the customer after checkout (web app page that calls /payments/:ref/verify). */
+    PAYMENT_CALLBACK_URL: z.url().default('http://localhost:3000/payments/callback'),
+    /** Gateways require an email; customers without one get <user-id>@<this domain>. */
+    PAYMENT_FALLBACK_EMAIL_DOMAIN: z.string().min(3).default('customers.servora.ng'),
+
+    // ── Background jobs ──
+    OUTBOX_POLL_MS: z.coerce.number().int().min(20).max(60_000).default(1000),
+    /** Delays between provider requery attempts for an unresolved transaction. */
+    REQUERY_SCHEDULE_SECONDS: z
+      .string()
+      .default('30,120,300,900,3600')
+      .transform((v) => v.split(',').map((n) => Number(n.trim())))
+      .pipe(z.array(z.number().int().positive()).min(1).max(20)),
+    PAYMENT_VERIFY_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(6),
+    SWEEPER_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(3600).default(300),
+
     OTP_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
     LOGIN_MAX_FAILURES: z.coerce.number().int().min(3).max(20).default(5),
     LOGIN_LOCKOUT_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
@@ -89,6 +113,24 @@ export const envSchema = z
         code: 'custom',
         path: ['COOKIE_SECURE'],
         message: 'must be true outside development/test',
+      });
+    }
+    if (env.PAYSTACK_SECRET_KEY?.startsWith('sk_test_') && env.APP_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYSTACK_SECRET_KEY'],
+        message: 'test key configured in production',
+      });
+    }
+    if (
+      env.APP_ENV === 'production' &&
+      env.MONNIFY_API_KEY &&
+      env.MONNIFY_BASE_URL.includes('sandbox')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MONNIFY_BASE_URL'],
+        message: 'sandbox URL configured in production',
       });
     }
     if (/change[-_]?me|example|placeholder/i.test(env.JWT_ACCESS_SECRET)) {

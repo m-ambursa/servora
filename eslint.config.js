@@ -83,6 +83,8 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
+      // Stubs implement async ports without awaiting anything.
+      '@typescript-eslint/require-await': 'off',
     },
   },
   {

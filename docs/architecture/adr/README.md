@@ -13,5 +13,6 @@
 | [0009](0009-whatsapp-payments.md) | WhatsApp payments via hosted checkout / signed web confirmation | Proposed — needs product sign-off |
 | [0010](0010-testing-strategy.md) | Testing strategy: real PostgreSQL & Redis for integration tests | Accepted |
 | [0011](0011-runtime-stack-and-esm.md) | Runtime stack versions, native ESM, Zod validation | Accepted |
+| [0012](0012-payments-fulfilment-boundaries.md) | No fabricated payment gateway; fulfilment registry; queue console instead of Bull Board | Accepted |
 
 Template: Context → Decision → Consequences.

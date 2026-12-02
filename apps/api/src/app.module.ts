@@ -4,11 +4,21 @@ import type { Redis } from 'ioredis';
 import { ConfigModule } from './common/config/config.module.js';
 import type { Env } from './common/config/env.schema.js';
 import { CryptoModule } from './common/crypto/crypto.module.js';
+import { JobsModule } from './common/jobs/jobs.module.js';
 import { LoggerModule } from './common/logging/logger.module.js';
 import { PrismaModule } from './common/prisma/prisma.module.js';
 import { REDIS, RedisModule } from './common/redis/redis.module.js';
+import { SettingsModule } from './common/settings/settings.module.js';
 import { RedisThrottlerStorage } from './common/throttling/redis-throttler.storage.js';
 import { SmsModule } from './integrations/sms/sms.module.js';
+import { ApprovalsModule } from './modules/approvals/approvals.module.js';
+import { CatalogueModule } from './modules/catalogue/catalogue.module.js';
+import { OrdersModule } from './modules/orders/orders.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
+import { RefundsModule } from './modules/refunds/refunds.module.js';
+import { PaymentGatewaysModule } from './integrations/payments/payment-gateways.module.js';
+import { LedgerModule } from './modules/ledger/ledger.module.js';
+import { WalletsModule } from './modules/wallets/wallets.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -28,6 +38,8 @@ export class AppModule {
         PrismaModule,
         RedisModule,
         CryptoModule,
+        SettingsModule,
+        JobsModule,
         ThrottlerModule.forRootAsync({
           inject: [REDIS],
           useFactory: (redis: Redis) => ({
@@ -42,6 +54,14 @@ export class AppModule {
         HealthModule,
         UsersModule,
         AdminModule,
+        ApprovalsModule,
+        LedgerModule,
+        WalletsModule,
+        CatalogueModule,
+        PaymentGatewaysModule,
+        OrdersModule,
+        RefundsModule,
+        PaymentsModule,
       ],
     };
   }

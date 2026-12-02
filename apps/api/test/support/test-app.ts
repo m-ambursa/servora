@@ -40,8 +40,10 @@ export interface TestContext {
   close: () => Promise<void>;
 }
 
-export async function createTestContext(): Promise<TestContext> {
-  const app = await createApp();
+export async function createTestContext(
+  overrides: Parameters<typeof createApp>[0] = {},
+): Promise<TestContext> {
+  const app = await createApp(overrides);
   await app.init();
   return {
     app,

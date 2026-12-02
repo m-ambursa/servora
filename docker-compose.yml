@@ -53,6 +53,20 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  # Same image, background process: outbox relay, BullMQ workers, sweeper and nightly checks.
+  worker:
+    profiles: ['app']
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    command: ['node', '--enable-source-maps', 'dist/worker.js']
+    healthcheck: { disable: true }
+    env_file: [apps/api/.env]
+    environment:
+      DATABASE_URL: postgresql://servora:servora@postgres:5432/servora?schema=public
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
 volumes:
   pgdata:
   redisdata:
