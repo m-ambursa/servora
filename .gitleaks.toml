@@ -1,0 +1,12 @@
+title = "Servora secret scanning"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented local-only development credentials and test fixtures"
+paths = [
+  '''pnpm-lock\.yaml''',
+  '''docker-compose\.yml''',
+  '''\.env\.example''',
+]

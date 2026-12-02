@@ -12,5 +12,6 @@
 | [0008](0008-double-entry-ledger.md) | Database-enforced double-entry ledger with cached balances | Accepted |
 | [0009](0009-whatsapp-payments.md) | WhatsApp payments via hosted checkout / signed web confirmation | Proposed — needs product sign-off |
 | [0010](0010-testing-strategy.md) | Testing strategy: real PostgreSQL & Redis for integration tests | Accepted |
+| [0011](0011-runtime-stack-and-esm.md) | Runtime stack versions, native ESM, Zod validation | Accepted |
 
 Template: Context → Decision → Consequences.

@@ -16,9 +16,9 @@
 
 - Passwords: **Argon2id** (memory ≥ 19 MiB, t=2, p=1), min length 8 + breached-password-list check (offline top list).
 - Customer login identifiers: phone (E.164 `+234…`) and/or email. Phone verified by OTP (6 digits, 5-minute expiry, hashed at rest, 5 attempts, resend throttled).
-- Tokens: access JWT (EdDSA or HS512, 15-minute TTL, `kid` header to allow key rotation) + opaque refresh token (256-bit, SHA-256 hashed in `sessions`), rotated on every use; presenting a used token revokes the session family.
+- Tokens: access JWT (HS512 via `jose`, algorithm pinned, 15-minute TTL, `kid` header with a previous-key slot for rotation) + opaque refresh token (256-bit, SHA-256 hashed in `sessions`), rotated on every use; presenting a used token revokes the session family.
 - Web: tokens in `HttpOnly; Secure; SameSite=Lax` cookies (`__Host-` prefix); CSRF double-submit token on state-changing requests. Mobile/integration clients may use `Authorization: Bearer`.
-- Staff: TOTP 2FA mandatory (enrolment forced at first login), recovery codes hashed; step-up (re-enter TOTP) for sensitive actions, valid 5 minutes.
+- Staff: TOTP 2FA mandatory (RFC 6238, verified against the RFC test vectors; secret AES-GCM encrypted; per-step replay protection in Redis), enrolment forced at first login after the forced password change, 10 single-use recovery codes stored hashed; step-up (re-enter TOTP) for sensitive actions, valid 5 minutes.
 - Transaction PIN for wallet debits (Argon2id, lockout).
 
 ## 3. Authorization
@@ -30,7 +30,7 @@
 
 ## 4. Input/output hardening
 
-- Global `ValidationPipe` (whitelist, forbidNonWhitelisted, transform) with class-validator DTOs on the API; shared Zod schemas on the frontend.
+- Every request body/query is parsed by a **strict Zod schema** (`ZodPipe`): unknown keys are rejected (mass-assignment protection) and failures return 422 problem details. The same schemas live in `packages/shared` for the frontends, and Swagger is generated from them.
 - Prisma parameterised queries only; raw SQL limited to the ledger/locking layer using tagged templates (`$queryRaw`), never string concatenation.
 - Helmet secure headers; strict CSP on admin app; React escaping + no `dangerouslySetInnerHTML` on user content.
 - Centralised exception filter returns RFC 7807-style problem JSON without stack traces; correlation ID included.

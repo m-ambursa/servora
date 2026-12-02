@@ -1,0 +1,86 @@
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { ConfigValidationError, parseEnv } from './env.schema.js';
+
+const valid = {
+  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+  JWT_ACCESS_SECRET: randomBytes(48).toString('base64'),
+  ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  HMAC_KEY: randomBytes(32).toString('base64'),
+};
+
+const issues = (env: Record<string, string>) => {
+  try {
+    parseEnv(env);
+    return [];
+  } catch (e) {
+    if (e instanceof ConfigValidationError) return e.issues;
+    throw e;
+  }
+};
+
+describe('environment validation', () => {
+  it('accepts a minimal development configuration with secure defaults', () => {
+    const env = parseEnv(valid);
+    expect(env.APP_ENV).toBe('development');
+    expect(env.COOKIE_SECURE).toBe(true);
+    expect(env.ACCESS_TOKEN_TTL_SECONDS).toBe(900);
+  });
+
+  it('refuses mock adapters in production and staging (ADR-0006)', () => {
+    for (const APP_ENV of ['production', 'staging']) {
+      expect(issues({ ...valid, APP_ENV, SMS_PROVIDER: 'mock' })).toContainEqual(
+        expect.stringMatching(/^SMS_PROVIDER: mock adapters are not allowed/),
+      );
+    }
+    expect(
+      issues({ ...valid, APP_ENV: 'test', SMS_PROVIDER: 'mock', COOKIE_SECURE: 'false' }),
+    ).toEqual([]);
+  });
+
+  it('requires real provider credentials and secure cookies in production', () => {
+    const found = issues({
+      ...valid,
+      APP_ENV: 'production',
+      SMS_PROVIDER: 'termii',
+      COOKIE_SECURE: 'false',
+    });
+    expect(found).toContainEqual(expect.stringMatching(/^TERMII_API_KEY/));
+    expect(found).toContainEqual(expect.stringMatching(/^COOKIE_SECURE/));
+    expect(
+      issues({
+        ...valid,
+        APP_ENV: 'production',
+        SMS_PROVIDER: 'termii',
+        TERMII_API_KEY: 'k',
+        TERMII_SENDER_ID: 'Servora',
+      }),
+    ).toEqual([]);
+  });
+
+  it('rejects weak or placeholder secrets and malformed keys without echoing values', () => {
+    const weak = issues({
+      ...valid,
+      JWT_ACCESS_SECRET: 'short',
+      ENCRYPTION_KEY: 'bm90LTMyLWJ5dGVz',
+    });
+    expect(weak).toContainEqual(expect.stringMatching(/^JWT_ACCESS_SECRET: must be at least 32/));
+    expect(weak).toContainEqual(expect.stringMatching(/^ENCRYPTION_KEY: must be 32 bytes/));
+    expect(weak.join(' ')).not.toContain('short');
+    const placeholder = issues({
+      ...valid,
+      APP_ENV: 'production',
+      SMS_PROVIDER: 'termii',
+      TERMII_API_KEY: 'k',
+      TERMII_SENDER_ID: 's',
+      JWT_ACCESS_SECRET: 'change-me-change-me-change-me-change-me',
+    });
+    expect(placeholder).toContainEqual(expect.stringMatching(/placeholder secret/));
+  });
+
+  it('requires a PostgreSQL database URL', () => {
+    expect(issues({ ...valid, DATABASE_URL: 'mysql://x' })).toContainEqual(
+      expect.stringMatching(/^DATABASE_URL/),
+    );
+  });
+});

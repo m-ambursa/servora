@@ -83,7 +83,7 @@ Each module exposes a **public service facade** (`*.facade.ts` / exported provid
 
 ### 2.2 Monorepo
 
-pnpm workspaces (no extra build orchestrator initially):
+pnpm workspaces (no extra build orchestrator initially). Shared TypeScript/ESLint/Prettier configuration lives at the repository root rather than in a `packages/config` package — simpler with ESLint flat config:
 
 ```
 apps/api        NestJS API + worker
@@ -91,7 +91,6 @@ apps/web        Next.js — customer app + agent portal (route groups)
 apps/admin      Next.js — admin dashboard (separate deployable, separate origin)
 packages/shared Zod schemas, enums, money & phone utilities shared by all apps
 packages/ui     shadcn/ui-based component library + design tokens
-packages/config tsconfig / eslint presets
 infra/          docker, nginx, backup scripts
 docs/           architecture, ADRs, ERD, runbooks
 ```

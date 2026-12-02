@@ -34,7 +34,7 @@ Architecture documents produced in this step:
 
 Each phase ends with: summary, files created/modified, test results, outstanding items, required credentials, decisions. **A phase is not started until the previous one's critical tests pass.**
 
-### Phase 1 — Foundation
+### Phase 1 — Foundation ✅ complete ([report](phase-reports/phase-1.md))
 
 **Scope**
 1. Monorepo scaffold: pnpm workspaces, strict TypeScript (`strict`, `noUncheckedIndexedAccess`), ESLint (with module-boundary rules), Prettier, `.editorconfig`, `.gitignore`, gitleaks config.

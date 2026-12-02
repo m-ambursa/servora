@@ -81,7 +81,7 @@ flowchart TD
 2. Per transaction, Σdebits = Σcredits — **deferred constraint trigger** checked at commit.
 3. `ledger_entries` and `ledger_transactions` are **append-only** — triggers reject `UPDATE`/`DELETE`. Corrections are new reversing transactions.
 4. Accounts with `allow_negative = false` (all user wallets) have `CHECK (balance_kobo >= 0)` — an insufficient-balance race fails at the database even if application checks were bypassed.
-5. `balance_kobo` is only changed by the ledger service, in the same DB transaction as the entries, after locking all affected accounts with `SELECT … FOR UPDATE` **in ascending id order** (deadlock avoidance).
+5. `balance_kobo` is maintained by a `BEFORE INSERT` trigger on `ledger_entries` (which also stamps `balance_after_kobo`); any other attempt to change it is rejected by a guard trigger. The ledger service (Phase 2) additionally locks all affected accounts with `SELECT … FOR UPDATE` **in ascending id order** before inserting entries (deadlock avoidance).
 6. Nightly invariant job: for every account, cached `balance_kobo` = Σ entries; global trial balance = 0. Any mismatch alerts finance and blocks wallet debits for that account.
 
 ### 4.3 Chart of accounts (system accounts)

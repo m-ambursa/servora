@@ -1,0 +1,48 @@
+import { type DynamicModule, Module } from '@nestjs/common';
+import { ThrottlerModule } from '@nestjs/throttler';
+import type { Redis } from 'ioredis';
+import { ConfigModule } from './common/config/config.module.js';
+import type { Env } from './common/config/env.schema.js';
+import { CryptoModule } from './common/crypto/crypto.module.js';
+import { LoggerModule } from './common/logging/logger.module.js';
+import { PrismaModule } from './common/prisma/prisma.module.js';
+import { REDIS, RedisModule } from './common/redis/redis.module.js';
+import { RedisThrottlerStorage } from './common/throttling/redis-throttler.storage.js';
+import { SmsModule } from './integrations/sms/sms.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { HealthModule } from './modules/health/health.module.js';
+import { RbacModule } from './modules/rbac/rbac.module.js';
+import { UsersModule } from './modules/users/users.module.js';
+
+@Module({})
+export class AppModule {
+  /** Built dynamically so configuration is read (and validated) at startup, not at import time. */
+  static register(envOverrides: Partial<Record<keyof Env, string>> = {}): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        ConfigModule.forRoot(envOverrides),
+        LoggerModule,
+        PrismaModule,
+        RedisModule,
+        CryptoModule,
+        ThrottlerModule.forRootAsync({
+          inject: [REDIS],
+          useFactory: (redis: Redis) => ({
+            throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
+            storage: new RedisThrottlerStorage(redis),
+          }),
+        }),
+        AuditModule,
+        SmsModule,
+        AuthModule,
+        RbacModule,
+        HealthModule,
+        UsersModule,
+        AdminModule,
+      ],
+    };
+  }
+}

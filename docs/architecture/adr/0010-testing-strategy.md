@@ -1,8 +1,8 @@
 # ADR-0010: Testing strategy
 
 ## Decision
-- **Unit** (Jest): domain logic — money math, pricing, commission rules, state machines, adapters' response mapping.
-- **Integration** (Jest + real PostgreSQL 16 and Redis 7, fresh schema per test file via migrations): ledger invariants, concurrency (parallel wallet debits), outbox, idempotency, webhook processing.
+- **Unit** (Vitest + SWC for decorator metadata — NestJS 12 is ESM-only, see ADR-0011): domain logic — money math, pricing, commission rules, state machines, adapters' response mapping.
+- **Integration** (Vitest + real PostgreSQL 16 and Redis 7; migrations are applied once to a template database and each test file gets its own clone via `CREATE DATABASE … TEMPLATE`, plus its own Redis key prefix): ledger invariants, concurrency (parallel wallet debits), outbox, idempotency, webhook processing.
 - **API** (Supertest against the Nest app): auth, RBAC (unauthorised admin actions), validation, error format.
 - **Contract**: adapters against recorded sandbox fixtures; optional live-sandbox suite gated on credentials.
 - **E2E** (Playwright): critical customer journeys on web; WhatsApp flows driven through signed webhook payloads.

@@ -2,9 +2,11 @@
 
 A Nigerian digital-services platform: airtime, data, electricity, cable TV, plus assisted CAC registration, NIN assistance (through licensed NIMC partners) and affidavit services, available through WhatsApp, a customer web app, an agent/reseller portal and an admin dashboard.
 
-> **Status:** architecture and plan only (Phase 0). No application code yet.
+> **Status:** Phase 1 (foundation) complete — API platform, database, authentication, RBAC. See [Phase 1 report](docs/phase-reports/phase-1.md).
 
 ## Documentation
+
+- [Local development](docs/development.md)
 
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md): phases, assumptions, credentials needed, open decisions
 - [System architecture](docs/architecture/overview.md)
