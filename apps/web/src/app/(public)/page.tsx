@@ -31,21 +31,18 @@ const SERVICES = [
     title: 'CAC registration',
     text: 'Business names and companies',
     icon: Landmark,
-    soon: true,
   },
   {
     href: '/services/nin',
-    title: 'NIN services',
-    text: 'Slips, verification and updates',
+    title: 'NIN assistance',
+    text: 'Enrolment and data correction via licensed partners',
     icon: IdCard,
-    soon: true,
   },
   {
     href: '/services/affidavit',
     title: 'Affidavits',
-    text: 'Court affidavits, delivered',
+    text: 'Drafted, reviewed and sworn',
     icon: FileText,
-    soon: true,
   },
 ];
 
@@ -133,14 +130,7 @@ export default function HomePage() {
                   <s.icon className="size-5" aria-hidden="true" />
                 </span>
                 <span>
-                  <span className="flex items-center gap-2 font-semibold">
-                    {s.title}
-                    {s.soon ? (
-                      <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.7rem] font-medium text-muted-foreground">
-                        Soon
-                      </span>
-                    ) : null}
-                  </span>
+                  <span className="flex items-center gap-2 font-semibold">{s.title}</span>
                   <span className="mt-0.5 block text-sm text-muted-foreground">{s.text}</span>
                 </span>
               </Link>

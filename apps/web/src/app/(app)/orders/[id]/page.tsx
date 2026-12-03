@@ -48,7 +48,10 @@ function PayPanel({ order }: { order: OrderDetail }) {
         idempotencyKey: keys.current.wallet,
       }),
     onSuccess: async () => {
-      toast('Payment received. Delivering now…', 'success');
+      toast(
+        order.serviceRequestId ? 'Payment received.' : 'Payment received. Delivering now…',
+        'success',
+      );
       await qc.invalidateQueries({ queryKey: ['order', order.id] });
       await qc.invalidateQueries({ queryKey: ['wallet'] });
     },
@@ -207,6 +210,7 @@ export default function OrderPage() {
     // Poll while the order is in flight.
     refetchInterval: (query) => {
       const s = query.state.data?.status;
+      if (query.state.data?.serviceRequestId) return false;
       return s && !TERMINAL.has(s) && s !== 'PENDING_PAYMENT' ? 3000 : false;
     },
   });
@@ -261,7 +265,16 @@ export default function OrderPage() {
         </div>
       </div>
 
-      {o.status === 'PROCESSING' || o.status === 'PAID' ? (
+      {o.serviceRequestId ? (
+        <Alert tone="info" title="Business service">
+          {o.status === 'PENDING_PAYMENT'
+            ? 'Pay below to send your request to our partner. '
+            : 'Track progress, documents and updates on the request page. '}
+          <Link href={`/requests/${o.serviceRequestId}`} className="font-semibold underline">
+            View request
+          </Link>
+        </Alert>
+      ) : o.status === 'PROCESSING' || o.status === 'PAID' ? (
         <Alert tone="info">
           We&apos;re delivering your order. This page updates automatically.
         </Alert>

@@ -7,9 +7,19 @@ const ITEMS = [
   { href: '/buy/data', title: 'Data', text: 'Bundles for every network', icon: Wifi },
   { href: '/buy/electricity', title: 'Electricity', text: 'Prepaid and postpaid', icon: Zap },
   { href: '/buy/cable', title: 'Cable TV', text: 'DStv, GOtv, StarTimes', icon: Tv },
-  { href: '/services/cac', title: 'CAC registration', text: 'Coming soon', icon: Landmark },
-  { href: '/services/nin', title: 'NIN services', text: 'Coming soon', icon: IdCard },
-  { href: '/services/affidavit', title: 'Affidavits', text: 'Coming soon', icon: FileText },
+  {
+    href: '/services/cac',
+    title: 'CAC registration',
+    text: 'Business names and companies',
+    icon: Landmark,
+  },
+  {
+    href: '/services/nin',
+    title: 'NIN assistance',
+    text: 'Enrolment and data correction',
+    icon: IdCard,
+  },
+  { href: '/services/affidavit', title: 'Affidavits', text: 'Drafted and sworn', icon: FileText },
 ];
 
 export default function BuyPage() {

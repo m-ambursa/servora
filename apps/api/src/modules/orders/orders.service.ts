@@ -344,6 +344,11 @@ export class OrdersService {
       units: order.providerTransactions.find((p) => p.units)?.units ?? null,
       ...toOrderDto(order, order.items, order.service.name),
       hasToken: order.providerTransactions.some((p) => p.tokenEnc !== null),
+      /** Assisted services: the request this order pays for. */
+      serviceRequestId:
+        order.items
+          .map((i) => (i.attributes as Record<string, unknown> | null)?.serviceRequestId)
+          .find((v): v is string => typeof v === 'string') ?? null,
       history: order.statusHistory.map((h) => ({
         from: h.fromStatus,
         to: h.toStatus,

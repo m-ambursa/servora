@@ -1,26 +1,37 @@
-import { Clock } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import {
+  SERVICE_REQUEST_SLUGS,
+  SERVICE_REQUEST_TYPE_INFO,
+  type ServiceRequestType,
+} from '@servora/shared';
 import { buttonVariants } from '@servora/ui';
+import { ServicePrice } from './price';
 
-const SERVICES: Record<string, { title: string; text: string }> = {
+const GROUPS: Record<string, { title: string; intro: string; types: ServiceRequestType[] }> = {
   cac: {
     title: 'CAC registration',
-    text: 'Register a business name or company with the Corporate Affairs Commission through our accredited partners.',
+    intro:
+      'Register a business name or a private limited company. You fill in one form and upload your documents; an accredited CAC agent files it for you and we keep you updated.',
+    types: ['CAC_BUSINESS_NAME', 'CAC_LIMITED_COMPANY'],
   },
   nin: {
-    title: 'NIN services',
-    text: 'NIN slip printing, verification and modification requests, handled by licensed partners.',
+    title: 'NIN assistance',
+    intro:
+      'Help with NIN enrolment and data corrections. The work itself is done only by NIMC-licensed partners; we prepare your application and follow it up.',
+    types: ['NIN_ENROLMENT', 'NIN_MODIFICATION'],
   },
   affidavit: {
-    title: 'Affidavit services',
-    text: 'Court affidavits for change of name, loss of documents and more — prepared and delivered.',
+    title: 'Affidavits',
+    intro:
+      'Change of name, loss of documents, age declaration and other affidavits. A legal practitioner reviews the draft and it is sworn before a commissioner for oaths.',
+    types: ['AFFIDAVIT'],
   },
 };
 
 export function generateStaticParams() {
-  return Object.keys(SERVICES).map((slug) => ({ slug }));
+  return Object.keys(GROUPS).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({
@@ -29,32 +40,71 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  return { title: SERVICES[slug]?.title ?? 'Service' };
+  const g = GROUPS[slug];
+  return g ? { title: g.title, description: g.intro } : { title: 'Service' };
 }
 
-export default async function ComingSoonPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function ServicePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const service = SERVICES[slug];
-  if (!service) notFound();
+  const group = GROUPS[slug];
+  if (!group) notFound();
   return (
-    <section className="mx-auto max-w-xl px-4 py-16 text-center">
-      <span className="mx-auto grid size-14 place-items-center rounded-full bg-primary-soft text-primary-soft-foreground">
-        <Clock className="size-7" aria-hidden="true" />
-      </span>
-      <h1 className="mt-6 text-3xl font-bold tracking-tight">{service.title}</h1>
-      <p className="mt-3 text-muted-foreground">{service.text}</p>
-      <p className="mt-6 rounded-card bg-surface-muted p-4 text-sm">
-        Online requests are opening soon. Until then, our support team can guide you through the
-        process.
+    <section className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
+      <h1 className="text-3xl font-bold tracking-tight">{group.title}</h1>
+      <p className="mt-3 text-lg text-muted-foreground">{group.intro}</p>
+      <ul className="mt-8 grid gap-6">
+        {group.types.map((type) => {
+          const info = SERVICE_REQUEST_TYPE_INFO[type];
+          return (
+            <li key={type} className="rounded-card border border-border bg-surface p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold">{info.title}</h2>
+                  <p className="mt-1 text-muted-foreground">{info.summary}</p>
+                </div>
+                <ServicePrice type={type} />
+              </div>
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-muted-foreground">Handled by</dt>
+                  <dd className="font-medium">{info.authority}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Typical time</dt>
+                  <dd className="font-medium">{info.typicalDuration}</dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-muted-foreground">You will need</dt>
+                  <dd>
+                    <ul className="mt-1 list-disc pl-5">
+                      {info.documents.map((d) => (
+                        <li key={d.label}>
+                          {d.label}
+                          {d.min === 0 ? ' (optional)' : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+              </dl>
+              <p className="mt-4 rounded-card bg-surface-muted p-3 text-sm">{info.disclaimer}</p>
+              <Link
+                href={`/requests/new/${SERVICE_REQUEST_SLUGS[type]}`}
+                className={`${buttonVariants()} mt-4`}
+              >
+                Start a request
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-8 text-sm text-muted-foreground">
+        Questions first?{' '}
+        <Link href="/support" className="font-medium text-primary hover:underline">
+          Talk to our support team
+        </Link>
+        .
       </p>
-      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-        <Link href="/support" className={buttonVariants()}>
-          Talk to support
-        </Link>
-        <Link href="/" className={buttonVariants({ variant: 'secondary' })}>
-          Back to home
-        </Link>
-      </div>
     </section>
   );
 }

@@ -43,3 +43,19 @@ export function safeNext(next: string | null): string {
     return '/dashboard';
   return next;
 }
+
+/** Sign-in finished but a required security step (new password, authenticator) is still open. */
+export function securityPending(me: Me): boolean {
+  return Boolean(me.pending?.passwordChange || me.pending?.mfaSetup || me.pending?.mfaVerification);
+}
+
+/** Partner portal accounts have no customer features. */
+export function isPartnerOnly(me: Me): boolean {
+  return me.roles.includes('PARTNER') && !me.roles.includes('CUSTOMER');
+}
+
+/** Where to go after sign-in when no specific page was requested. */
+export function homeFor(me: Me): string {
+  if (securityPending(me)) return '/security';
+  return isPartnerOnly(me) ? '/partner' : '/dashboard';
+}

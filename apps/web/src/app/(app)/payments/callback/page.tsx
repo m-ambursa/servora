@@ -71,7 +71,7 @@ function Callback() {
       <EmptyState
         icon={<CheckCircle2 className="text-primary" />}
         title="Payment confirmed"
-        description={`${naira(p.paidKobo ?? p.expectedKobo)} received.${p.order ? ' Your order is being delivered.' : ' Your wallet has been funded.'}`}
+        description={`${naira(p.paidKobo ?? p.expectedKobo)} received.${p.order ? ' We’re processing your order now.' : ' Your wallet has been funded.'}`}
         action={
           <Link href={target} className={buttonVariants()}>
             {p.order ? 'View order' : 'View wallet'}

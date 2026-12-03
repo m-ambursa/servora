@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { Button, Skeleton, cn } from '@servora/ui';
 import { api } from '@/lib/api';
-import { useMe, useSignOut } from '@/lib/auth';
+import { isPartnerOnly, securityPending, useMe, useSignOut } from '@/lib/auth';
 import { Logo } from './logo';
 import { ThemeToggle } from './theme-toggle';
 
@@ -41,10 +41,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (me.data === null && !me.isFetching) {
       const next = `${window.location.pathname}${window.location.search}`;
       router.replace(`/login?next=${encodeURIComponent(next)}`);
+    } else if (me.data && securityPending(me.data)) {
+      router.replace('/security');
+    } else if (me.data && isPartnerOnly(me.data)) {
+      router.replace('/partner');
     }
   }, [me.data, me.isFetching, router]);
 
-  if (!me.data) {
+  if (!me.data || securityPending(me.data) || isPartnerOnly(me.data)) {
     return (
       <div className="mx-auto grid max-w-3xl gap-4 px-4 py-10" aria-busy="true">
         <span className="sr-only" role="status">
@@ -78,6 +82,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {n.label}
               </Link>
             ))}
+            <Link
+              href="/requests"
+              aria-current={active(pathname, '/requests') ? 'page' : undefined}
+              className={cn(
+                'rounded-control px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-surface-muted hover:text-foreground',
+                active(pathname, '/requests') &&
+                  'bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft hover:text-primary-soft-foreground',
+              )}
+            >
+              Requests
+            </Link>
             <Link
               href="/support"
               aria-current={active(pathname, '/support') ? 'page' : undefined}

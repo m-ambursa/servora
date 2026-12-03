@@ -17,6 +17,9 @@ export interface Me {
   lastName: string | null;
   roles: string[];
   isStaff: boolean;
+  permissions?: string[];
+  mfaEnabled?: boolean;
+  pending?: { passwordChange: boolean; mfaSetup: boolean; mfaVerification: boolean };
 }
 
 export interface Order {
@@ -46,6 +49,7 @@ export interface Order {
 export interface OrderDetail extends Order {
   units: string | null;
   hasToken: boolean;
+  serviceRequestId?: string | null;
   history: Array<{ from: string | null; to: string; at: string }>;
 }
 
@@ -161,4 +165,111 @@ export interface Profile {
   marketingOptIn: boolean;
   notifications: { whatsapp: boolean; sms: boolean; email: boolean };
   createdAt: string;
+}
+
+// ── Assisted services ──
+
+export type ServiceRequestStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'AWAITING_CUSTOMER_INFO'
+  | 'ASSIGNED'
+  | 'IN_PROGRESS'
+  | 'SUBMITTED_TO_AUTHORITY'
+  | 'COMPLETED'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export type DocumentState = 'UPLOADING' | 'SCANNING' | 'READY' | 'REJECTED';
+
+export interface RequestDocument {
+  id: string;
+  category: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number | null;
+  visibility: 'CUSTOMER' | 'STAFF_ONLY';
+  state: DocumentState;
+  rejectionReason: string | null;
+  uploadedAt: string | null;
+  createdAt: string;
+}
+
+export interface RequestSummary {
+  id: string;
+  requestNumber: string;
+  type: string;
+  title: string;
+  status: ServiceRequestStatus;
+  channel: string;
+  officialReference: string | null;
+  closureReason: string | null;
+  submittedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TimelineEntry {
+  kind: 'STATUS' | 'NOTE' | 'CUSTOMER_MESSAGE';
+  status: ServiceRequestStatus | null;
+  note: string | null;
+  at: string;
+}
+
+export interface RequestDetail extends RequestSummary {
+  details: Record<string, unknown>;
+  sensitive: Record<string, unknown>;
+  product: { id: string; name: string } | null;
+  price: { subtotalKobo: string; feeKobo: string; totalKobo: string } | null;
+  order: { id: string; orderNumber: string; status: OrderStatus; totalKobo: string } | null;
+  requirements: Array<{ category: string; label: string; hint: string; min: number }>;
+  documents: RequestDocument[];
+  timeline: TimelineEntry[];
+  canEdit: boolean;
+  canCancel: boolean;
+}
+
+export interface CatalogueType {
+  type: string;
+  title: string;
+  summary: string;
+  authority: string;
+  disclaimer: string;
+  typicalDuration: string;
+  documents: Array<{ category: string; label: string; hint: string; min: number }>;
+  available: boolean;
+  options: Array<{
+    productId: string;
+    name: string;
+    affidavitType: string | null;
+    totalKobo: string;
+    feeKobo: string;
+  }>;
+}
+
+export interface UploadIntent {
+  document: RequestDocument;
+  upload: { url: string; method: 'PUT'; headers: Record<string, string> };
+  expiresAt: string;
+}
+
+export interface PartnerAssignment {
+  id: string;
+  status: 'OFFERED' | 'ACCEPTED' | 'COMPLETED' | 'DECLINED' | 'REVOKED';
+  feeKobo: string | null;
+  notes: string | null;
+  createdAt: string;
+  request: RequestSummary;
+}
+
+export interface PartnerRequestView extends RequestSummary {
+  offerOnly: boolean;
+  assignment: { id: string; status: PartnerAssignment['status']; notes: string | null };
+  customer?: { name: string };
+  details?: Record<string, unknown>;
+  sensitive?: Record<string, unknown>;
+  documents?: RequestDocument[];
+  timeline?: Array<TimelineEntry & { from: string | null; visibleToCustomer: boolean }>;
 }
