@@ -93,6 +93,20 @@ describe('environment validation', () => {
     );
   });
 
+  it('VMonie needs its base URL and webhook secret together with the key', () => {
+    const found = issues({ ...valid, VMONIE_API_KEY: 'vmk_live_x' });
+    expect(found).toContainEqual(expect.stringMatching(/^VMONIE_API_URL/));
+    expect(found).toContainEqual(expect.stringMatching(/^VMONIE_WEBHOOK_SECRET/));
+    expect(
+      issues({
+        ...valid,
+        VMONIE_API_KEY: 'vmk_live_x',
+        VMONIE_API_URL: 'https://api.vmonie.example',
+        VMONIE_WEBHOOK_SECRET: 'whsec_x',
+      }),
+    ).toEqual([]);
+  });
+
   it('requires real provider credentials and secure cookies in production', () => {
     const found = issues({
       ...valid,

@@ -387,6 +387,26 @@ export class FulfilmentService implements OnModuleInit {
   }
 
   /**
+   * The provider told us (signed webhook) that a request has an outcome: ask it now instead of
+   * waiting for the next scheduled requery. The webhook is only a trigger; the outcome applied is
+   * whatever the provider's own lookup returns. Resumes orders parked in REQUIRES_REVIEW.
+   */
+  async requeryOnProviderEvent(providerTransactionId: string): Promise<boolean> {
+    const ptx = await this.prisma.providerTransaction.findUnique({
+      where: { id: providerTransactionId },
+    });
+    if (!ptx || (ptx.status !== 'UNKNOWN' && ptx.status !== 'PENDING')) return false;
+    await this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'orders', ptx.orderId);
+      await this.state.tryTransition(tx, ptx.orderId, ['REQUIRES_REVIEW'], 'PROCESSING', {
+        reason: 'Provider reported an outcome',
+      });
+    });
+    await this.requery(ptx.id, ptx.requeryCount);
+    return true;
+  }
+
+  /**
    * Manual resolution after checking the provider's portal. SUCCESS settles; FAILED fails the
    * attempt and refunds (no automatic re-purchase from review).
    */

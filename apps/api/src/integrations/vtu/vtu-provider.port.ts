@@ -79,6 +79,27 @@ export interface VtuProviderAdapter {
   catalogue?(): Promise<CatalogueItem[]>;
   /** Prepaid balance held with the provider, kobo. */
   balance?(): Promise<bigint>;
+  /**
+   * Signed provider webhook. Returns null when the signature (or its age) is not valid. The event
+   * only triggers a requery: outcomes always come from the provider's own lookup.
+   */
+  parseWebhook?(
+    rawBody: Buffer,
+    headers: Record<string, string | string[] | undefined>,
+    body: unknown,
+  ): VtuWebhookEvent | null;
+}
+
+export interface VtuWebhookEvent {
+  /** Delivery id, used to store each delivery once. */
+  eventId: string;
+  eventType: string;
+  /** Our request id (provider idempotency key) the event is about, if any. */
+  requestId: string | null;
+  /** The provider undid a transaction it had reported as successful. */
+  reversal: boolean;
+  /** What may be stored: no tokens, no customer identity. */
+  redactedPayload: Record<string, unknown>;
 }
 
 export interface ValidationContext {

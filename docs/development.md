@@ -92,6 +92,16 @@ The mock's behaviour depends on the last four digits of the phone, meter or smar
 
 With VTpass sandbox keys, set the three `VTPASS_*` keys and enable the `VTPASS` provider (`POST /admin/catalogue/providers/:id/status`, step-up). The integration tests run the real VTpass adapter against a local fake server (`apps/api/test/support/fake-vtpass.ts`).
 
+### VMonie
+
+VMonie (ADR-0016) is the bills provider in use for airtime, data, electricity and cable TV. **It has no sandbox**: never put a VMonie key in a development `.env` unless you mean to spend real money. Locally, use the mock provider; the integration tests drive the real VMonie adapter against a local fake server (`apps/api/test/support/fake-vmonie.ts`).
+
+For staging/production:
+1. Set `VMONIE_API_URL` (from VMonie), `VMONIE_API_KEY` (`vmk_live_…`) and `VMONIE_WEBHOOK_SECRET` (`whsec_…`). The API refuses to start with a key but no URL or secret.
+2. In the VMonie dashboard, set the webhook URL to `https://<api-host>/api/v1/webhooks/vtu/vmonie` and send a test event. If the IP allowlist is on, add the API/worker egress IPs.
+3. Fund the VMonie wallet, run a catalogue sync (`POST /admin/providers/catalogue-sync`), approve prices, then enable the `VMONIE` provider (step-up).
+4. Commission is credited by VMonie later as a separate wallet entry; orders settle at `totalMinor` (what the wallet was charged). See ADR-0016 for reconciling commission.
+
 ## Checks (same as CI)
 
 ```bash

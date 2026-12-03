@@ -79,6 +79,11 @@ export const envSchema = z
     VTPASS_SECRET_KEY: z.string().optional(),
     VTPASS_PUBLIC_KEY: z.string().optional(),
     VTPASS_BASE_URL: z.url().default('https://sandbox.vtpass.com'),
+    /** VMonie Business API: base URL from VMonie at account setup (no sandbox: real money). */
+    VMONIE_API_URL: z.url().optional(),
+    VMONIE_API_KEY: z.string().optional(),
+    /** `whsec_…` signing secret for VMonie webhooks (Dashboard → Webhooks). */
+    VMONIE_WEBHOOK_SECRET: z.string().optional(),
     VTU_MOCK_ENABLED: bool.default(false),
     PROVIDER_BALANCE_CHECK_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
     CATALOGUE_SYNC_HOURS: z.coerce.number().int().min(1).max(168).default(24),
@@ -143,6 +148,21 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     const realEnv = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
+    // VMonie has no sandbox: a key is always a live key, in every environment.
+    if (env.VMONIE_API_KEY && !env.VMONIE_API_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VMONIE_API_URL'],
+        message: 'required when VMONIE_API_KEY is set',
+      });
+    }
+    if (env.VMONIE_API_KEY && !env.VMONIE_WEBHOOK_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VMONIE_WEBHOOK_SECRET'],
+        message: 'required when VMONIE_API_KEY is set (bill outcomes arrive by webhook)',
+      });
+    }
     if (!realEnv) return;
 
     // ADR-0006: never fabricate provider responses outside development/test.

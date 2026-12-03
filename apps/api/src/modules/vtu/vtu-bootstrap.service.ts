@@ -11,6 +11,7 @@ import { buildServiceSpecs } from './service-specs.js';
 const PROVIDER_ROWS: Record<string, { name: string; status: 'ACTIVE' | 'DISABLED' }> = {
   // Real providers start DISABLED: staff enable them (step-up, audited) after checking float.
   VTPASS: { name: 'VTpass', status: 'DISABLED' },
+  VMONIE: { name: 'VMonie', status: 'DISABLED' },
   // Development/test only (env validation refuses it elsewhere).
   MOCK_VTU: { name: 'Mock VTU (development only)', status: 'ACTIVE' },
 };

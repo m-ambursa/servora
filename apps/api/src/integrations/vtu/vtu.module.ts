@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { AppConfig } from '../../common/config/app-config.js';
 import { MockVtuProvider } from './mock-vtu.provider.js';
+import { VmonieProvider } from './vmonie.provider.js';
 import { VtpassProvider } from './vtpass.provider.js';
 import { VTU_PROVIDERS, type VtuProviderAdapter } from './vtu-provider.port.js';
 
@@ -23,6 +24,17 @@ import { VTU_PROVIDERS, type VtuProviderAdapter } from './vtu-provider.port.js';
               secretKey,
               publicKey,
               baseUrl: config.get('VTPASS_BASE_URL'),
+            }),
+          );
+        }
+        const vmonieKey = config.get('VMONIE_API_KEY');
+        const vmonieUrl = config.get('VMONIE_API_URL');
+        if (vmonieKey && vmonieUrl) {
+          adapters.push(
+            new VmonieProvider({
+              apiKey: vmonieKey,
+              baseUrl: vmonieUrl,
+              webhookSecret: config.get('VMONIE_WEBHOOK_SECRET'),
             }),
           );
         }
