@@ -16,5 +16,6 @@
 | [0012](0012-payments-fulfilment-boundaries.md) | No fabricated payment gateway; fulfilment registry; queue console instead of Bull Board | Accepted |
 | [0013](0013-vtu-provider-integration.md) | VTU provider integration: VTpass first, catalogue sync, verification cache, actual-cost settlement | Accepted |
 | [0014](0014-customer-channels.md) | Customer channels: WhatsApp intake and state machine, signed wallet links, notifications, same-origin web app, in-repo design system | Accepted |
+| [0015](0015-assisted-services-and-documents.md) | Assisted services: request workflow, licensed partners, encrypted sensitive fields, quarantined and scanned document uploads | Accepted |
 
 Template: Context → Decision → Consequences.

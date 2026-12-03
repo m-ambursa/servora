@@ -112,7 +112,11 @@ export function ageOn(dateOfBirth: string, on: Date = new Date()): number {
 export const dateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD')
-  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), 'Enter a real date')
+  // Round-trip check: Date quietly rolls 2001-02-30 over to 2 March.
+  .refine((v) => {
+    const d = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+  }, 'Enter a real date')
   .refine(
     (v) => new Date(`${v}T00:00:00Z`).getTime() <= Date.now(),
     'Date cannot be in the future',
@@ -130,7 +134,8 @@ const proposedNames = z
   .array(text(3, 100))
   .length(2, 'Give two proposed names in order of preference')
   .refine(
-    (names) => names[0]!.toLowerCase() !== names[1]!.toLowerCase(),
+    (names) =>
+      names.length !== 2 || names[0]!.trim().toLowerCase() !== names[1]!.trim().toLowerCase(),
     'The two names must be different',
   );
 

@@ -441,6 +441,13 @@ export default function PartnerRequestPage() {
       </div>
 
       {r.offerOnly ? <OfferPanel r={r} onDone={refresh} /> : null}
+      {r.assignment.status === 'COMPLETED' ? (
+        <Alert tone="success" title="Work completed">
+          {r.officialReference ? `Official reference ${r.officialReference}. ` : ''}
+          Completed {dateTime(r.completedAt)}. Customer details and documents are no longer
+          available to you.
+        </Alert>
+      ) : null}
 
       {active ? (
         <>

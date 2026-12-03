@@ -160,6 +160,15 @@ export function applyFieldErrors(
 }
 
 export function errorMessage(err: unknown): string {
+  // Validation-style failures carry the useful text in the field errors.
+  if (err instanceof ApiError && err.fieldErrors.length > 0) {
+    const details = err.fieldErrors.map((f) =>
+      /[.!?]$/.test(f.message) ? f.message : `${f.message}.`,
+    );
+    return err.code === 'VALIDATION_FAILED'
+      ? details.join(' ')
+      : `${err.message} ${details.join(' ')}`;
+  }
   if (err instanceof ApiError) return err.message;
   return 'Something went wrong. Please try again.';
 }

@@ -627,6 +627,19 @@ describe('CAC business name: submit, pay, review, partner, complete', () => {
       .expect(204);
     await jobs(ctx).drainInline();
 
+    // Finished work stays listed, but personal data and documents are no longer available.
+    const after = await api(cacAgent.user, 'get', `/partner/requests/${r.id}`).expect(200);
+    expect(after.body).toMatchObject({ status: 'COMPLETED', offerOnly: false });
+    expect(after.body.assignment.status).toBe('COMPLETED');
+    expect(after.body.details).toBeUndefined();
+    expect(after.body.documents).toBeUndefined();
+    const lateReveal = await api(cacAgent.user, 'post', `/partner/requests/${r.id}/sensitive`).send(
+      {
+        reason: 'Checking after completion',
+      },
+    );
+    expect([403, 404]).toContain(lateReveal.status);
+
     // Settlement: escrow released; partner fee payable; the rest is margin + fee revenue.
     expect(await status(r.id)).toBe('COMPLETED');
     expect((await ctx.prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe(
@@ -643,7 +656,7 @@ describe('CAC business name: submit, pay, review, partner, complete', () => {
       ).status,
     ).toBe('COMPLETED');
 
-    // The customer gets the certificate and the BN number; the partner loses access.
+    // The customer gets the certificate and the BN number; the partner loses document access.
     const done = await api(c, 'get', base).expect(200);
     expect(done.body.officialReference).toBe('BN 3456789');
     const certDoc = done.body.documents.find(
@@ -651,7 +664,12 @@ describe('CAC business name: submit, pay, review, partner, complete', () => {
     );
     expect(certDoc.state).toBe('READY');
     await api(c, 'get', `${base}/documents/${certDoc.id}/download`).expect(200);
-    await api(cacAgent.user, 'get', `/partner/requests/${r.id}`).expect(404);
+    const lateDownload = await api(
+      cacAgent.user,
+      'get',
+      `/partner/requests/${r.id}/documents/${certDoc.id}/download`,
+    );
+    expect([403, 404]).toContain(lateDownload.status);
     const completedNote = await ctx.prisma.notification.findFirst({
       where: {
         userId: c.userId,

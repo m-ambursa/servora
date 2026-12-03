@@ -4,7 +4,16 @@ import { expect, test } from './fixtures';
 import { CUSTOMERS } from './support/constants.mjs';
 import { signIn } from './helpers';
 
-const PUBLIC = ['/', '/login', '/register', '/forgot-password', '/services/cac', '/terms'];
+const PUBLIC = [
+  '/',
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/services/cac',
+  '/services/nin',
+  '/services/affidavit',
+  '/terms',
+];
 const PRIVATE = [
   '/dashboard',
   '/buy',
@@ -17,6 +26,11 @@ const PRIVATE = [
   '/profile',
   '/notifications',
   '/support',
+  '/requests',
+  '/requests/new/cac-business-name',
+  '/requests/new/cac-limited-company',
+  '/requests/new/nin-modification',
+  '/requests/new/affidavit',
 ];
 const SCHEMES = ['light', 'dark'] as const;
 

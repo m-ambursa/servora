@@ -546,7 +546,7 @@ export class PartnerPortalController {
     await this.requests.respondToOffer(await this.actor(user), id, false, body.reason);
   }
 
-  /** Full request only once the partner has accepted it; an open offer shows the summary. */
+  /** Full request only while the partner holds an accepted assignment; otherwise the summary. */
   @Get('requests/:id')
   async request(@CurrentUser() user: Principal, @Param('id', new ParseUUIDPipe()) id: string) {
     const actor = await this.actor(user);
@@ -554,16 +554,19 @@ export class PartnerPortalController {
       where: {
         serviceRequestId: id,
         partnerId: actor.partnerId,
-        status: { in: ['OFFERED', 'ACCEPTED'] },
+        status: { in: ['OFFERED', 'ACCEPTED', 'COMPLETED'] },
       },
+      orderBy: { createdAt: 'desc' },
     });
     if (!assignment) throw notFound();
     const request = await this.requests.load(id);
-    if (assignment.status === 'OFFERED')
+    // Open offers and finished work show the summary only: personal data and documents are
+    // available to a partner only while they are doing the work.
+    if (assignment.status !== 'ACCEPTED')
       return {
         ...this.requests.summary(request),
         assignment: { id: assignment.id, status: assignment.status, notes: assignment.notes },
-        offerOnly: true,
+        offerOnly: assignment.status === 'OFFERED',
       };
     return {
       ...(await this.requests.workView(id, actor)),

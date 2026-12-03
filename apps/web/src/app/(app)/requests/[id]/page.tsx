@@ -34,6 +34,15 @@ import type { RequestDetail } from '@/lib/types';
 
 const TERMINAL = new Set(['COMPLETED', 'REJECTED', 'CANCELLED']);
 
+/** Paid, but the payment has not yet moved the request out of draft (a few seconds). */
+function paidAwaitingSubmission(r: RequestDetail): boolean {
+  return (
+    r.status === 'DRAFT' &&
+    Boolean(r.order) &&
+    !['PENDING_PAYMENT', 'CANCELLED', 'FAILED'].includes(r.order!.status)
+  );
+}
+
 function Checklist({ r }: { r: RequestDetail }) {
   return (
     <ul className="grid gap-2 text-sm">
@@ -297,6 +306,7 @@ export default function RequestPage() {
       const r = query.state.data;
       if (!r) return false;
       if (r.documents.some((d) => d.state === 'SCANNING' || d.state === 'UPLOADING')) return 2000;
+      if (paidAwaitingSubmission(r)) return 3000;
       return TERMINAL.has(r.status) || r.status === 'DRAFT' ? false : 30_000;
     },
   });
@@ -356,7 +366,7 @@ export default function RequestPage() {
           <h1 className="text-2xl font-bold tracking-tight">{r.title}</h1>
           <p className="text-muted-foreground">{r.requestNumber}</p>
         </div>
-        <div aria-live="polite">
+        <div aria-live="polite" data-testid="request-status">
           <RequestStatusBadge status={r.status} />
         </div>
       </div>
@@ -418,7 +428,13 @@ export default function RequestPage() {
         </div>
       </Card>
 
-      {r.status === 'DRAFT' ? <SubmitPanel r={r} /> : null}
+      {paidAwaitingSubmission(r) ? (
+        <Alert tone="info" title="Payment received">
+          We&apos;re sending your request to our team. This page updates automatically.
+        </Alert>
+      ) : r.status === 'DRAFT' ? (
+        <SubmitPanel r={r} />
+      ) : null}
 
       <Card>
         <CardHeader>

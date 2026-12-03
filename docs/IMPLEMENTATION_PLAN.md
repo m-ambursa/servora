@@ -85,7 +85,7 @@ Each phase ends with: summary, files created/modified, test results, outstanding
 
 **Tests / acceptance**: WhatsApp webhook tests (verification, bad signature, duplicates, each flow via simulated payloads, expiry, handover); Playwright e2e for buy-airtime/data/electricity/cable with mock providers and Paystack test mode; accessibility checks (axe) on key pages.
 
-### Phase 5 — Business (assisted) services
+### Phase 5 — Business (assisted) services ✅ complete ([report](phase-reports/phase-5.md))
 
 **Scope**: service-request engine & workflow state machine, CAC (business name / LTD) forms and document requirements, NIN assistance (enrolment / modification **through licensed NIMC partners only**, field encryption), affidavits (types, legal review, commissioner assignment), partners & assignments (partner portal pages), documents (presigned uploads, quarantine, malware scan, presigned downloads, access logging), status timeline notifications, final document delivery, clear "intermediary" disclaimers.
 

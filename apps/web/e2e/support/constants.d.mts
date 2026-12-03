@@ -6,4 +6,17 @@ export interface E2eCustomer {
   pin?: string;
   walletKobo?: string;
 }
-export declare const CUSTOMERS: { card: E2eCustomer; wallet: E2eCustomer; a11y: E2eCustomer };
+export declare const CUSTOMERS: {
+  card: E2eCustomer;
+  wallet: E2eCustomer;
+  a11y: E2eCustomer;
+  business: E2eCustomer;
+};
+export interface E2eStaff {
+  email: string;
+  password: string;
+  totpSecret: string;
+  role: string;
+}
+export declare const STAFF: { manager: E2eStaff; partner: E2eStaff };
+export declare const ASSISTED_PRICES: { priceKobo: number; feeKobo: number };

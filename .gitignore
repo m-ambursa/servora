@@ -13,3 +13,6 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 apps/api/var/
+
+# Redis snapshots from a locally started redis-server
+dump.rdb

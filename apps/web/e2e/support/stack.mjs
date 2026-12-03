@@ -2,6 +2,9 @@
 // worker (built output). Playwright waits for the API health check, then starts Next.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startFakePaystack } from './fake-paystack.mjs';
@@ -38,6 +41,11 @@ const env = {
   PAYSTACK_SECRET_KEY: paystackSecret,
   PAYSTACK_BASE_URL: `http://127.0.0.1:${PORTS.paystack}`,
   PAYMENT_CALLBACK_URL: `http://localhost:${PORTS.web}/payments/callback`,
+  // Documents: local signed URLs through the web origin (as the browser sees it), mock scanner.
+  STORAGE_PROVIDER: 'local',
+  STORAGE_LOCAL_DIR: mkdtempSync(join(tmpdir(), 'servora-e2e-storage-')),
+  STORAGE_PUBLIC_URL: `http://localhost:${PORTS.web}`,
+  SCANNER_PROVIDER: 'mock',
 };
 
 function run(cmd, args) {

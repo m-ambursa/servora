@@ -185,6 +185,48 @@ Tapped buttons or list rows are `"type":"interactive","interactive":{"type":"but
 | `electricity_token` | order number, token, units |
 | `order_failed` | order number, total |
 | `refund_completed` | refund amount, order number |
+| `service_request_update` | request number, service title |
 
 Outside Meta's 24-hour customer-service window the bot can only send these templates; staff
 replies from the support inbox are refused there (422 `WHATSAPP_WINDOW_CLOSED`).
+
+## Business services and documents (Phase 5)
+
+**Trying it locally**
+1. Open the assisted services and give each option a price (admin API, or SQL in development):
+   `UPDATE services SET is_active = true WHERE kind = 'ASSISTED';`, then add a `FIXED` customer
+   price per product (`POST /api/v1/admin/catalogue/products/:id/pricing`, maker–checker as for other services).
+2. Start a request at `http://localhost:3000/requests`, upload documents, accept the notice and pay.
+3. A service manager claims and assigns it (`/api/v1/admin/service-requests/:id/claim` and
+   `/assign`, see Swagger). The partner works in the portal at `/partner`.
+
+**Partners**: create the partner (`POST /admin/partners`), then the portal account
+(`POST /admin/partners/:id/portal-account`, step-up required). This returns a one-time temporary
+password. On first sign-in the partner chooses a new password and sets up an authenticator app
+(`/security`), then signs in with a code every time.
+
+**Local storage and the mock scanner** (`STORAGE_PROVIDER=local`, `SCANNER_PROVIDER=mock`):
+files go under `STORAGE_LOCAL_DIR` (`apps/api/var/storage`, git-ignored), through HMAC-signed URLs at
+`/api/v1/storage/local/…`. Set `STORAGE_PUBLIC_URL` to the origin the browser uses. Behind the
+web app's proxy that is the web origin. Any file containing `EICAR-STANDARD-ANTIVIRUS-TEST-FILE`
+is reported as infected. Files containing `SERVORA-MOCK-SCANNER-ERROR` make the scan fail, to
+exercise retries. Both adapters refuse to start in staging/production.
+
+**Production storage (S3-compatible)**
+- Bucket private, versioning optional. Set `S3_SSE=aws:kms` plus `S3_KMS_KEY_ID`, or `AES256`.
+- CORS for the web origin, so browsers can upload and download directly:
+
+```json
+[{ "AllowedOrigins": ["https://app.example.com"], "AllowedMethods": ["PUT", "GET", "HEAD"],
+   "AllowedHeaders": ["content-type", "x-amz-*"], "MaxAgeSeconds": 600 }]
+```
+
+- Lifecycle rule: expire objects under `quarantine/` after 1 day. The sweeper already removes
+  abandoned uploads; this is a backstop.
+- IAM for the API/worker key: `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, `s3:CopyObject`
+  (via PutObject) and `kms:GenerateDataKey`/`kms:Decrypt` on the key. Nothing else.
+
+**ClamAV**: run `clamd` next to the worker (for example the `clamav/clamav` image, port 3310)
+and set `SCANNER_PROVIDER=clamav`, `CLAMAV_HOST`, `CLAMAV_PORT`. Keep `freshclam` updating
+signatures. If clamd is down, scans retry and then fail closed: the document is rejected and the
+customer is asked to upload again.

@@ -17,7 +17,7 @@ import {
   requestResolver,
   toPayload,
 } from '@/components/request-form';
-import { ApiError, api, errorMessage, newIdempotencyKey } from '@/lib/api';
+import { api, errorMessage, newIdempotencyKey } from '@/lib/api';
 import { naira } from '@/lib/format';
 import { useRequestCatalogue } from '@/lib/requests';
 import type { RequestDetail } from '@/lib/types';
@@ -118,11 +118,7 @@ function NewRequest() {
       });
       router.push(`/requests/${created.id}`);
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.fieldErrors.length > 0
-          ? `Please check: ${err.fieldErrors.map((f) => f.message).join('; ')}`
-          : errorMessage(err),
-      );
+      setError(errorMessage(err));
     }
   });
 
