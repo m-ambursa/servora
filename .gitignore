@@ -9,3 +9,6 @@ coverage/
 .DS_Store
 .turbo/
 apps/api/src/generated/
+test-results/
+playwright-report/
+*.tsbuildinfo

@@ -1,0 +1,144 @@
+/*
+ * Servora design tokens (Tailwind v4). WhatsApp green (#25D366) is the brand accent; text and
+ * filled controls use shades measured for WCAG AA contrast:
+ *   light: primary #0E7A4D on white 5.37:1 · muted #54656F 6.06:1
+ *   dark:  primary #25D366 with #0B141A text 9.38:1 · muted #8696A0 on #0B141A 6.10:1
+ */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  --background: #f5f7f6;
+  --surface: #ffffff;
+  --surface-muted: #eef2f0;
+  --foreground: #111b21;
+  --muted-foreground: #54656f;
+  --border: #d5ddd9;
+  --input: #9aa8a1;
+  --primary: #0e7a4d;
+  --primary-hover: #08704a;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e6f6ee;
+  --primary-soft-foreground: #075e3c;
+  --accent: #25d366;
+  --danger: #b3261e;
+  --danger-soft: #fdecea;
+  --danger-soft-foreground: #8c1d18;
+  --warning: #9a6700;
+  --warning-soft: #fff6dc;
+  --warning-soft-foreground: #6b4800;
+  --info-soft: #e8f1fb;
+  --info-soft-foreground: #0b4a8b;
+  --ring: #0e7a4d;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --background: #0b141a;
+    --surface: #111b21;
+    --surface-muted: #1a262d;
+    --foreground: #e9edef;
+    --muted-foreground: #8696a0;
+    --border: #2a3942;
+    --input: #5d6f79;
+    --primary: #25d366;
+    --primary-hover: #3ddc84;
+    --primary-foreground: #0b141a;
+    --primary-soft: #103529;
+    --primary-soft-foreground: #7ee2a8;
+    --accent: #25d366;
+    --danger: #f28b82;
+    --danger-soft: #3b1714;
+    --danger-soft-foreground: #f6aea8;
+    --warning: #f2c94c;
+    --warning-soft: #3a2e0a;
+    --warning-soft-foreground: #f5d77a;
+    --info-soft: #10263d;
+    --info-soft-foreground: #9cc6f2;
+    --ring: #25d366;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --background: #0b141a;
+  --surface: #111b21;
+  --surface-muted: #1a262d;
+  --foreground: #e9edef;
+  --muted-foreground: #8696a0;
+  --border: #2a3942;
+  --input: #5d6f79;
+  --primary: #25d366;
+  --primary-hover: #3ddc84;
+  --primary-foreground: #0b141a;
+  --primary-soft: #103529;
+  --primary-soft-foreground: #7ee2a8;
+  --accent: #25d366;
+  --danger: #f28b82;
+  --danger-soft: #3b1714;
+  --danger-soft-foreground: #f6aea8;
+  --warning: #f2c94c;
+  --warning-soft: #3a2e0a;
+  --warning-soft-foreground: #f5d77a;
+  --info-soft: #10263d;
+  --info-soft-foreground: #9cc6f2;
+  --ring: #25d366;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-foreground: var(--danger-soft-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-info-soft: var(--info-soft);
+  --color-info-soft-foreground: var(--info-soft-foreground);
+  --color-ring: var(--ring);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

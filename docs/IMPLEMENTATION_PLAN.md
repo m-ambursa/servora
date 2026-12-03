@@ -75,7 +75,7 @@ Each phase ends with: summary, files created/modified, test results, outstanding
 - Adapter contract tests against recorded sandbox fixtures; response-mapping unit tests (ambiguous → UNKNOWN).
 - End-to-end in sandbox for each service when credentials are available.
 
-### Phase 4 — Customer channels
+### Phase 4 — Customer channels ✅ complete ([report](phase-reports/phase-4.md))
 
 **Scope**
 - `packages/ui` design system (shadcn/ui, Tailwind tokens, WhatsApp-green accent with AA contrast, light/dark).

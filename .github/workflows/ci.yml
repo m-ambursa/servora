@@ -59,6 +59,41 @@ jobs:
       - name: Build
         run: pnpm build
 
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: test
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: servora
+          POSTGRES_PASSWORD: servora
+          POSTGRES_DB: servora
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U servora" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://servora:servora@localhost:5432/servora?schema=public
+      TEST_DATABASE_ADMIN_URL: postgresql://servora:servora@localhost:5432/postgres
+      TEST_REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @servora/web exec playwright install --with-deps chromium
+      - name: End-to-end (mock VTU, fake Paystack, axe)
+        run: pnpm --filter @servora/web e2e
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5

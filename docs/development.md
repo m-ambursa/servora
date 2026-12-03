@@ -116,3 +116,75 @@ Constraints Prisma cannot express (CHECKs, triggers) go in a hand-written SQL mi
 
 - **Browsers**: tokens in HttpOnly cookies; send `credentials: 'include'` and the `csrfToken` from the login/refresh response as `X-CSRF-Token` on every non-GET request. Serve the web apps and API from the same site (e.g. Nginx proxying `/api` on the app domain).
 - **Other clients**: send `X-Auth-Mode: bearer` to receive tokens in the response body; use `Authorization: Bearer …`.
+
+## Customer web app (Phase 4)
+
+```bash
+pnpm --filter @servora/shared build
+pnpm --filter @servora/web dev            # http://localhost:3000, proxies /api/v1 to API_ORIGIN
+```
+
+- The browser only talks to the web origin. `next.config.ts` rewrites `/api/v1/*` to `API_ORIGIN`
+  (default `http://localhost:4000`), so the API's HttpOnly cookies stay first-party. `API_ORIGIN`
+  is read at **build** time for `next build`.
+- `NEXT_PUBLIC_WHATSAPP_NUMBER` (e.g. `2348012345678`) shows "Chat on WhatsApp" links.
+- To buy in development, run the API **and the worker** with `VTU_MOCK_ENABLED=true`, prepare the
+  catalogue as described above, and set a Paystack test key. Without a gateway key, card payment
+  returns 503 and the order page says so; wallet payment works once the wallet is enabled
+  (`wallets.customer.enabled`), funded and a PIN is set.
+- Accounts created on WhatsApp have no usable password: use "Forgot password" to set one.
+
+### End-to-end tests
+
+```bash
+pnpm --filter @servora/web exec playwright install chromium   # once, if no browser is installed
+pnpm --filter @servora/web e2e
+```
+
+The script builds shared, the API and the web app, then Playwright starts the stack in
+`apps/web/e2e/support/stack.mjs`:
+- It recreates a throwaway database `servora_e2e` (from `TEST_DATABASE_ADMIN_URL`), applies the
+  migrations and seed.
+- `prepare.mjs` activates the services, syncs the mock VTU catalogue, publishes prices and creates
+  three test customers.
+- It starts a **fake Paystack** (REST API, a hosted checkout page with Pay/Cancel, and signed
+  webhooks), then the API (port 4100) and worker. Next runs on port 3100.
+
+The specs cover buying airtime (card), data (wallet + PIN), electricity (verify, card, token
+reveal) and cable (verify, renew from wallet), a cancelled checkout, sign-in redirects, the
+registration form, CSRF recovery after a reload, and axe WCAG 2.1 A/AA audits of every page in
+light and dark, on mobile and desktop.
+
+## WhatsApp bot (Phase 4)
+
+With `WHATSAPP_PROVIDER=mock` nothing is sent. Replies are recorded in memory and logged as
+`[MOCK WHATSAPP] to=…1234 kind=list`. Every inbound and outbound message is stored in `messages`.
+
+To drive the bot by hand, sign a payload with your `WHATSAPP_APP_SECRET` and post it:
+
+```bash
+BODY='{"object":"whatsapp_business_account","entry":[{"changes":[{"value":{"contacts":[{"wa_id":"2348031234567","profile":{"name":"Test User"}}],"messages":[{"id":"wamid.dev1","from":"2348031234567","timestamp":"'"$(date +%s)"'","type":"text","text":{"body":"hi"}}]}}]}]}'
+SIG="sha256=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$WHATSAPP_APP_SECRET" | cut -d' ' -f2)"
+curl -s -X POST localhost:4000/api/v1/whatsapp/webhook -H 'Content-Type: application/json' -H "X-Hub-Signature-256: $SIG" -d "$BODY"
+```
+
+Use a new message `id` for every message (ids are de-duplicated). The worker must be running.
+Tapped buttons or list rows are `"type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"x:confirm","title":"…"}}`.
+
+**Connecting Meta (when credentials arrive)**
+1. Set `WHATSAPP_PROVIDER=meta` and the phone number id, permanent access token, app secret and
+   verify token.
+2. In the Meta app, set the callback URL to `<API>/api/v1/whatsapp/webhook` with the same verify
+   token, and subscribe to the `messages` field.
+3. Get these templates approved (body parameters in order):
+
+| Template | Parameters |
+|---|---|
+| `payment_received` | order number, total |
+| `order_completed` | service, total, order number |
+| `electricity_token` | order number, token, units |
+| `order_failed` | order number, total |
+| `refund_completed` | refund amount, order number |
+
+Outside Meta's 24-hour customer-service window the bot can only send these templates; staff
+replies from the support inbox are refused there (422 `WHATSAPP_WINDOW_CLOSED`).

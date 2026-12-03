@@ -10,10 +10,11 @@
 | [0006](0006-provider-adapters.md) | Provider adapter interfaces; mocks forbidden outside dev/test | Accepted |
 | [0007](0007-separate-admin-app.md) | Admin dashboard as a separate Next.js app | Accepted |
 | [0008](0008-double-entry-ledger.md) | Database-enforced double-entry ledger with cached balances | Accepted |
-| [0009](0009-whatsapp-payments.md) | WhatsApp payments via hosted checkout / signed web confirmation | Proposed — needs product sign-off |
+| [0009](0009-whatsapp-payments.md) | WhatsApp payments via hosted checkout / signed web confirmation | Accepted (implemented in Phase 4; product sign-off still requested) |
 | [0010](0010-testing-strategy.md) | Testing strategy: real PostgreSQL & Redis for integration tests | Accepted |
 | [0011](0011-runtime-stack-and-esm.md) | Runtime stack versions, native ESM, Zod validation | Accepted |
 | [0012](0012-payments-fulfilment-boundaries.md) | No fabricated payment gateway; fulfilment registry; queue console instead of Bull Board | Accepted |
 | [0013](0013-vtu-provider-integration.md) | VTU provider integration: VTpass first, catalogue sync, verification cache, actual-cost settlement | Accepted |
+| [0014](0014-customer-channels.md) | Customer channels: WhatsApp intake and state machine, signed wallet links, notifications, same-origin web app, in-repo design system | Accepted |
 
 Template: Context → Decision → Consequences.
