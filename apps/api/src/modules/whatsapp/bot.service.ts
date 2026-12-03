@@ -1013,7 +1013,7 @@ export class BotService implements OnModuleInit {
     });
     if (!r) throw new Reprompt('I could not find that request on your account.');
     await this.endFlow(ctx);
-    const info = SERVICE_REQUEST_TYPE_INFO[r.type as ServiceRequestType];
+    const info = SERVICE_REQUEST_TYPE_INFO[r.type];
     await this.reply(ctx, {
       kind: 'text',
       body: [

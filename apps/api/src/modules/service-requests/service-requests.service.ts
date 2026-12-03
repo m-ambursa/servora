@@ -249,7 +249,7 @@ export class ServiceRequestsService implements OnModuleInit {
         'REQUEST_LOCKED',
         'This request can no longer be changed. Contact support if something is wrong.',
       );
-    const type = r.type as ServiceRequestType;
+    const type = r.type;
     const form = this.validate(type, {
       details: input.details ?? (r.formData as Record<string, unknown>),
       sensitive: input.sensitive ?? this.decryptSensitive(r),
@@ -315,7 +315,7 @@ export class ServiceRequestsService implements OnModuleInit {
             totalKobo: kobo(r.order.totalKobo),
           }
         : null,
-      requirements: documentRequirements(r.type as ServiceRequestType),
+      requirements: documentRequirements(r.type),
       documents: r.documents.map(documentDto),
       timeline: r.events.map((e) => ({
         kind: e.kind,
@@ -329,7 +329,7 @@ export class ServiceRequestsService implements OnModuleInit {
   }
 
   summary(r: ServiceRequest) {
-    const info = SERVICE_REQUEST_TYPE_INFO[r.type as ServiceRequestType];
+    const info = SERVICE_REQUEST_TYPE_INFO[r.type];
     return {
       id: r.id,
       requestNumber: r.requestNumber,
@@ -372,7 +372,7 @@ export class ServiceRequestsService implements OnModuleInit {
     const r = await this.loadOwned(userId, id);
     if (r.status !== 'DRAFT')
       throw AppError.conflict('REQUEST_ALREADY_SUBMITTED', 'This request was already submitted.');
-    const type = r.type as ServiceRequestType;
+    const type = r.type;
     this.validate(type, {
       details: r.formData as Record<string, unknown>,
       sensitive: this.decryptSensitive(r),
@@ -455,7 +455,7 @@ export class ServiceRequestsService implements OnModuleInit {
     });
     const missing: FieldError[] = [];
     let scanning = false;
-    for (const req of documentRequirements(r.type as ServiceRequestType)) {
+    for (const req of documentRequirements(r.type)) {
       if (req.min === 0) continue;
       const ofCategory = docs.filter((d) => d.category === req.category);
       const clean = ofCategory.filter((d) => d.scanStatus === 'CLEAN').length;
@@ -838,7 +838,7 @@ export class ServiceRequestsService implements OnModuleInit {
     r: ServiceRequest,
     actor: Exclude<Actor, { kind: 'customer' }>,
   ): Promise<void> {
-    const type = r.type as ServiceRequestType;
+    const type = r.type;
     const info = SERVICE_REQUEST_TYPE_INFO[type];
     const problems: FieldError[] = [];
     const assignment = await tx.partnerAssignment.findFirst({
@@ -1019,7 +1019,7 @@ export class ServiceRequestsService implements OnModuleInit {
           'REQUEST_NOT_UNDER_REVIEW',
           'Review the request before assigning it.',
         );
-      const info = SERVICE_REQUEST_TYPE_INFO[r.type as ServiceRequestType];
+      const info = SERVICE_REQUEST_TYPE_INFO[r.type];
       const partner = await this.partners.assertAssignable(tx, input.partnerId, info.partnerType);
       // The partial unique index also guarantees a single live assignment.
       await tx.partnerAssignment.create({

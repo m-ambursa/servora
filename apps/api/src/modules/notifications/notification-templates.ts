@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { formatNaira, SERVICE_REQUEST_TYPE_INFO, type ServiceRequestType } from '@servora/shared';
+import { formatNaira, SERVICE_REQUEST_TYPE_INFO } from '@servora/shared';
 import { EncryptionService } from '../../common/crypto/encryption.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 
@@ -195,7 +195,7 @@ export class NotificationRenderer {
     const r = await this.prisma.serviceRequest.findUniqueOrThrow({
       where: { id: String(payload.serviceRequestId) },
     });
-    const title = SERVICE_REQUEST_TYPE_INFO[r.type as ServiceRequestType].title;
+    const title = SERVICE_REQUEST_TYPE_INFO[r.type].title;
     const ref = `${title} (${r.requestNumber})`;
     const status = String(payload.status);
     const lines: Record<string, { title: string; body: string }> = {
@@ -247,7 +247,7 @@ export class NotificationRenderer {
     const r = await this.prisma.serviceRequest.findUniqueOrThrow({
       where: { id: String(payload.serviceRequestId) },
     });
-    const text = `${r.requestNumber}: ${String(payload.reason ?? 'needs attention')}.`;
+    const text = `${r.requestNumber}: ${typeof payload.reason === 'string' ? payload.reason : 'needs attention'}.`;
     const link =
       payload.audience === 'partner'
         ? `/partner/requests/${r.id}`
@@ -262,7 +262,7 @@ export class NotificationRenderer {
     const r = await this.prisma.serviceRequest.findUniqueOrThrow({
       where: { id: String(payload.serviceRequestId) },
     });
-    const title = SERVICE_REQUEST_TYPE_INFO[r.type as ServiceRequestType].title;
+    const title = SERVICE_REQUEST_TYPE_INFO[r.type].title;
     const text = `A new ${title.toLowerCase()} request (${r.requestNumber}) has been offered to you. Sign in to the partner portal to accept or decline it.`;
     return {
       inApp: { title: 'New assignment', body: text, link: `/partner/requests/${r.id}` },

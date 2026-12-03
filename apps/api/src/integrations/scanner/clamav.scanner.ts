@@ -40,7 +40,7 @@ export class ClamAvScanner implements MalwareScanner {
           try {
             resolve(parseClamdReply(Buffer.concat(chunks).toString('utf8')));
           } catch (err) {
-            reject(err as Error);
+            reject(err instanceof Error ? err : new Error(String(err)));
           }
         }),
       );

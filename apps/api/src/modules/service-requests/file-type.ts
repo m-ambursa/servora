@@ -22,6 +22,7 @@ export const EXTENSION: Record<UploadMimeType, string> = {
 export function safeFilename(name: string, mimeType: UploadMimeType): string {
   const base = name
     .replace(/[\\/]/g, '_')
+    // eslint-disable-next-line no-control-regex -- stripping control characters is the point
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/\.[A-Za-z0-9]{1,5}$/, '')
     .trim()
