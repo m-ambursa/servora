@@ -51,6 +51,12 @@ const adminListQuery = listQuery.extend({
   search: z.string().trim().min(3).max(32).optional(),
   userId: z.uuid().optional(),
 });
+const reverseDeliverySchema = z.strictObject({
+  /** Staff confirm with the provider that the transaction was reversed before using this. */
+  providerReversalConfirmed: z.literal(true),
+  reason: z.string().trim().min(10).max(500),
+});
+
 const resolveSchema = z.strictObject({
   outcome: z.enum(['SUCCESS', 'FAILED']),
   reason: z.string().trim().min(10).max(500),
@@ -302,6 +308,23 @@ export class AdminOrdersController {
     @Body(new ZodPipe(resolveSchema)) body: z.output<typeof resolveSchema>,
   ) {
     await this.fulfilment.resolve(id, body.outcome, body.reason, actor.userId);
+    return this.get(id);
+  }
+
+  @Post(':id/reverse-delivery')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PERMISSIONS.ORDERS_MANAGE)
+  @RequireStepUp()
+  @ApiOperation({
+    summary: 'A delivered order the provider reversed: refund in full and reverse commissions',
+  })
+  @ApiZodBody(reverseDeliverySchema)
+  async reverseDelivery(
+    @CurrentUser() actor: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body(new ZodPipe(reverseDeliverySchema)) body: z.output<typeof reverseDeliverySchema>,
+  ) {
+    await this.fulfilment.reverseDelivered(id, body.reason, actor.userId);
     return this.get(id);
   }
 }

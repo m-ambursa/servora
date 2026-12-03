@@ -70,7 +70,13 @@ model User {
   approvalsRequested  ApprovalRequest[]    @relation("ApprovalRequester")
   approvalsDecided    ApprovalRequest[]    @relation("ApprovalApprover")
   ledgerTransactions  LedgerTransaction[]
+  /// The agent whose referral code this user signed up with (first touch, never changed).
+  referredByAgentId   String?              @map("referred_by_agent_id") @db.Uuid
+  referredAt          DateTime?            @map("referred_at") @db.Timestamptz
+  referredBy          Agent?               @relation("CustomerReferral", fields: [referredByAgentId], references: [id])
+  organizationsAdded  OrganizationMember[] @relation("MemberAddedBy")
 
+  @@index([referredByAgentId])
   @@map("users")
 }
 
@@ -214,41 +220,81 @@ model Agent {
   approvedById      String?     @map("approved_by") @db.Uuid
   approvedAt        DateTime?   @map("approved_at") @db.Timestamptz
   verificationNotes String?     @map("verification_notes")
+  /// {line, city, state} of the shop or business.
+  businessAddress   Json        @default("{}") @map("business_address")
+  /// Reason shown to the applicant on rejection / suspension.
+  statusReason      String?     @map("status_reason") @db.VarChar(500)
+  statusChangedAt   DateTime?   @map("status_changed_at") @db.Timestamptz
+  referredAt        DateTime?   @map("referred_at") @db.Timestamptz
   createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz
 
-  user        User              @relation("AgentUser", fields: [userId], references: [id], onDelete: Restrict)
-  approvedBy  User?             @relation("AgentApprover", fields: [approvedById], references: [id])
-  referredBy  Agent?            @relation("AgentReferral", fields: [referredByAgentId], references: [id])
-  referrals   Agent[]           @relation("AgentReferral")
-  orders      Order[]
-  commissions AgentCommission[]
+  referredUsers User[]            @relation("CustomerReferral")
+  user          User              @relation("AgentUser", fields: [userId], references: [id], onDelete: Restrict)
+  approvedBy    User?             @relation("AgentApprover", fields: [approvedById], references: [id])
+  referredBy    Agent?            @relation("AgentReferral", fields: [referredByAgentId], references: [id])
+  referrals     Agent[]           @relation("AgentReferral")
+  orders        Order[]
+  commissions   AgentCommission[]
 
   @@index([status])
   @@map("agents")
 }
 
+enum OrganizationStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
 model Organization {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  name      String   @db.VarChar(200)
-  rcNumber  String?  @unique @map("rc_number") @db.VarChar(32)
-  status    String   @default("ACTIVE") @db.VarChar(32)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id           String             @id @default(uuid(7)) @db.Uuid
+  name         String             @db.VarChar(200)
+  rcNumber     String?            @unique @map("rc_number") @db.VarChar(32)
+  status       OrganizationStatus @default(PENDING_VERIFICATION)
+  billingEmail String?            @map("billing_email") @db.VarChar(254)
+  /// {line, city, state}
+  address      Json               @default("{}")
+  statusReason String?            @map("status_reason") @db.VarChar(500)
+  createdById  String?            @map("created_by") @db.Uuid
+  verifiedById String?            @map("verified_by") @db.Uuid
+  verifiedAt   DateTime?          @map("verified_at") @db.Timestamptz
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz
 
   members OrganizationMember[]
+  wallets Wallet[]
+  orders  Order[]
 
+  @@index([status])
   @@map("organizations")
 }
 
+enum OrganizationRole {
+  /// Everything, including adding/removing owners.
+  OWNER
+  /// Members, funding and statements.
+  ADMIN
+  /// Buys with the organisation wallet, within an optional monthly limit.
+  BUYER
+  /// Statements only.
+  VIEWER
+}
+
 model OrganizationMember {
-  organizationId String   @map("organization_id") @db.Uuid
-  userId         String   @map("user_id") @db.Uuid
-  role           String   @default("MEMBER") @db.VarChar(32)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  organizationId        String           @map("organization_id") @db.Uuid
+  userId                String           @map("user_id") @db.Uuid
+  role                  OrganizationRole @default(BUYER)
+  /// Monthly spend from the organisation wallet (Lagos calendar month); null = no limit.
+  monthlySpendLimitKobo BigInt?          @map("monthly_spend_limit_kobo")
+  addedById             String?          @map("added_by") @db.Uuid
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  addedBy      User?        @relation("MemberAddedBy", fields: [addedById], references: [id])
 
   @@id([organizationId, userId])
   @@index([userId])
@@ -418,6 +464,7 @@ model CommissionRule {
   productId     String?        @map("product_id") @db.Uuid
   agentTier     String?        @map("agent_tier") @db.VarChar(32)
   kind          CommissionKind
+  name          String?        @db.VarChar(120)
   bps           Int?
   flatKobo      BigInt?        @map("flat_kobo")
   capKobo       BigInt?        @map("cap_kobo")
@@ -465,6 +512,8 @@ model Order {
   orderNumber       String         @unique @map("order_number") @db.VarChar(24)
   userId            String         @map("user_id") @db.Uuid
   agentId           String?        @map("agent_id") @db.Uuid
+  /// Placed by a member on behalf of this organisation (paid from its wallet).
+  organizationId    String?        @map("organization_id") @db.Uuid
   serviceId         String         @map("service_id") @db.Uuid
   channel           Channel
   status            OrderStatus    @default(PENDING_PAYMENT)
@@ -488,6 +537,7 @@ model Order {
 
   user                 User                  @relation(fields: [userId], references: [id])
   agent                Agent?                @relation(fields: [agentId], references: [id])
+  organization         Organization?         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   service              Service               @relation(fields: [serviceId], references: [id])
   items                OrderItem[]
   statusHistory        OrderStatusHistory[]
@@ -504,6 +554,7 @@ model Order {
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, updatedAt])
   @@index([agentId, createdAt])
+  @@index([organizationId, createdAt])
   @@map("orders")
 }
 
@@ -628,6 +679,27 @@ model PaymentRecord {
   @@map("payment_records")
 }
 
+/// A dedicated bank account (e.g. Monnify reserved account) that funds one wallet by transfer.
+model ReservedAccount {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  walletId         String         @map("wallet_id") @db.Uuid
+  gateway          PaymentGateway
+  /// Our reference at the gateway (unique per wallet and gateway).
+  accountReference String         @unique @map("account_reference") @db.VarChar(64)
+  accountName      String         @map("account_name") @db.VarChar(160)
+  /// [{bankCode, bankName, accountNumber, accountName}]
+  accounts         Json
+  status           String         @default("ACTIVE") @db.VarChar(16)
+  createdById      String?        @map("created_by") @db.Uuid
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+
+  @@unique([walletId, gateway])
+  @@map("reserved_accounts")
+}
+
 enum ProviderTxnStatus {
   PENDING
   SUCCESS
@@ -721,6 +793,7 @@ model Refund {
 enum WalletType {
   CUSTOMER
   AGENT
+  ORGANIZATION
 }
 
 enum WalletStatus {
@@ -730,16 +803,20 @@ enum WalletStatus {
 
 model Wallet {
   id              String       @id @default(uuid(7)) @db.Uuid
-  userId          String       @map("user_id") @db.Uuid
+  /// Owner: a user (CUSTOMER/AGENT) or an organisation (ORGANIZATION), never both.
+  userId          String?      @map("user_id") @db.Uuid
+  organizationId  String?      @unique @map("organization_id") @db.Uuid
   type            WalletType
   ledgerAccountId String       @unique @map("ledger_account_id") @db.Uuid
   status          WalletStatus @default(ACTIVE)
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
-  user          User            @relation(fields: [userId], references: [id])
-  ledgerAccount LedgerAccount   @relation(fields: [ledgerAccountId], references: [id])
-  payments      PaymentRecord[]
+  user             User?             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  organization     Organization?     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  ledgerAccount    LedgerAccount     @relation(fields: [ledgerAccountId], references: [id])
+  payments         PaymentRecord[]
+  reservedAccounts ReservedAccount[]
 
   @@unique([userId, type])
   @@map("wallets")
@@ -786,14 +863,15 @@ model LedgerTransaction {
   createdById           String?  @map("created_by") @db.Uuid
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  order         Order?             @relation(fields: [orderId], references: [id])
-  paymentRecord PaymentRecord?     @relation(fields: [paymentRecordId], references: [id])
-  refund        Refund?            @relation(fields: [refundId], references: [id])
-  reverses      LedgerTransaction? @relation("Reversal", fields: [reversesTransactionId], references: [id])
-  reversedBy    LedgerTransaction? @relation("Reversal")
-  createdBy     User?              @relation(fields: [createdById], references: [id])
-  entries       LedgerEntry[]
-  commissions   AgentCommission[]
+  order               Order?             @relation(fields: [orderId], references: [id])
+  paymentRecord       PaymentRecord?     @relation(fields: [paymentRecordId], references: [id])
+  refund              Refund?            @relation(fields: [refundId], references: [id])
+  reverses            LedgerTransaction? @relation("Reversal", fields: [reversesTransactionId], references: [id])
+  reversedBy          LedgerTransaction? @relation("Reversal")
+  createdBy           User?              @relation(fields: [createdById], references: [id])
+  entries             LedgerEntry[]
+  commissions         AgentCommission[]
+  commissionReversals AgentCommission[]  @relation("CommissionReversal")
 
   @@index([orderId])
   @@map("ledger_transactions")
@@ -833,6 +911,12 @@ model AgentCommission {
   amountKobo          BigInt           @map("amount_kobo")
   status              CommissionStatus @default(PENDING)
   ledgerTransactionId String?          @map("ledger_transaction_id") @db.Uuid
+  /// Credited to the agent's wallet from this time (hold period for reversals).
+  availableAt         DateTime         @default(now()) @map("available_at") @db.Timestamptz
+  creditedAt          DateTime?        @map("credited_at") @db.Timestamptz
+  reversedAt          DateTime?        @map("reversed_at") @db.Timestamptz
+  reversalReason      String?          @map("reversal_reason") @db.VarChar(255)
+  reversalLedgerTxId  String?          @map("reversal_ledger_transaction_id") @db.Uuid
   createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -840,9 +924,11 @@ model AgentCommission {
   order             Order              @relation(fields: [orderId], references: [id])
   rule              CommissionRule?    @relation(fields: [ruleId], references: [id])
   ledgerTransaction LedgerTransaction? @relation(fields: [ledgerTransactionId], references: [id])
+  reversalLedgerTx  LedgerTransaction? @relation("CommissionReversal", fields: [reversalLedgerTxId], references: [id])
 
   @@unique([orderId, agentId, kind])
   @@index([agentId, createdAt])
+  @@index([status, availableAt])
   @@map("agent_commissions")
 }
 

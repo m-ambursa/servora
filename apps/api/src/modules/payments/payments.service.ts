@@ -8,7 +8,7 @@ import { OutboxService } from '../../common/jobs/outbox.service.js';
 import { PrismaService, type PrismaTx } from '../../common/prisma/prisma.service.js';
 import { isUniqueViolation } from '../../common/prisma/prisma-errors.js';
 import type { Principal } from '../../common/security/principal.js';
-import type { PaymentRecord } from '../../generated/prisma/client.js';
+import type { PaymentRecord, Wallet } from '../../generated/prisma/client.js';
 import type {
   GatewayCode,
   VerifyResult,
@@ -160,13 +160,32 @@ export class PaymentsService implements OnModuleInit {
         },
       ]);
     }
-    const gateway = this.gateways.require(
-      gatewayCode ?? this.config.get('DEFAULT_PAYMENT_GATEWAY'),
-    );
     const type = await this.wallets.typeFor(user.userId);
     await this.wallets.assertEnabled(type);
     const wallet = await this.prisma.$transaction((tx) =>
       this.wallets.getOrCreate(tx, user.userId, type),
+    );
+    const who = await this.customerEmail(user.userId);
+    return this.startFunding(wallet, amountKobo, gatewayCode, who);
+  }
+
+  /** Card/transfer checkout that credits `wallet` once verified (personal or organisation). */
+  async startFunding(
+    wallet: Pick<Wallet, 'id' | 'status'>,
+    amountKobo: bigint,
+    gatewayCode: GatewayCode | undefined,
+    who: { email: string; name?: string },
+  ) {
+    if (amountKobo < WALLET_FUNDING_MIN_KOBO || amountKobo > WALLET_FUNDING_MAX_KOBO) {
+      throw AppError.validation([
+        {
+          path: 'amountKobo',
+          message: `Amount must be between ${WALLET_FUNDING_MIN_KOBO} and ${WALLET_FUNDING_MAX_KOBO} kobo`,
+        },
+      ]);
+    }
+    const gateway = this.gateways.require(
+      gatewayCode ?? this.config.get('DEFAULT_PAYMENT_GATEWAY'),
     );
     this.wallets.assertActive(wallet);
     const payment = await this.prisma.paymentRecord.create({
@@ -178,7 +197,6 @@ export class PaymentsService implements OnModuleInit {
         expectedKobo: amountKobo,
       },
     });
-    const who = await this.customerEmail(user.userId);
     return this.startCheckout(payment, gateway.code, {
       email: who.email,
       customerName: who.name,
@@ -285,7 +303,8 @@ export class PaymentsService implements OnModuleInit {
     await this.apply(payment.id, result);
   }
 
-  private async apply(paymentId: string, result: VerifyResult): Promise<void> {
+  /** Applies a gateway's verified answer to a payment record exactly once. */
+  async apply(paymentId: string, result: VerifyResult): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await lockRow(tx, 'payment_records', paymentId);
       const payment = await tx.paymentRecord.findUniqueOrThrow({ where: { id: paymentId } });
@@ -368,14 +387,16 @@ export class PaymentsService implements OnModuleInit {
             { accountId: wallet.ledgerAccountId, direction: 'CREDIT', amountKobo: paid },
           ],
         });
-        await this.feed.record(tx, {
-          userId: wallet.userId,
-          type: 'WALLET_FUNDING',
-          direction: 'CREDIT',
-          amountKobo: paid,
-          description: 'Wallet funding',
-          reference: `funding-${paymentId}`,
-        });
+        // Organisation wallets have no personal activity feed; their statement is the ledger.
+        if (wallet.userId)
+          await this.feed.record(tx, {
+            userId: wallet.userId,
+            type: 'WALLET_FUNDING',
+            direction: 'CREDIT',
+            amountKobo: paid,
+            description: 'Wallet funding',
+            reference: `funding-${paymentId}`,
+          });
         return;
       }
 
@@ -472,6 +493,16 @@ export class PaymentsService implements OnModuleInit {
             topic: 'payment.verify',
             dedupeKey: `payment.verify:webhook:${event.id}`,
             payload: { reference: parsed.reference, webhookEventId: event.id },
+          });
+        } else if (parsed.kind === 'RESERVED_ACCOUNT' && parsed.reference) {
+          await this.outbox.add(tx, {
+            topic: 'payment.reserved_transfer',
+            dedupeKey: `payment.reserved_transfer:webhook:${event.id}`,
+            payload: {
+              gateway: code,
+              transactionReference: parsed.reference,
+              webhookEventId: event.id,
+            },
           });
         } else if (parsed.kind === 'REFUND' && parsed.reference) {
           await this.outbox.add(tx, {

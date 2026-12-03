@@ -926,6 +926,11 @@ export class ServiceRequestsService implements OnModuleInit {
       reason: `Service request ${r.requestNumber} completed`,
       data: { completedAt: new Date(), providerReference: r.officialReference },
     });
+    await this.outbox.add(tx, {
+      topic: 'commission.accrue',
+      dedupeKey: `commission.accrue:${order.id}`,
+      payload: { orderId: order.id },
+    });
   }
 
   /**

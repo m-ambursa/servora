@@ -14,6 +14,7 @@ import {
   type VtuResult,
 } from '../../integrations/vtu/vtu-provider.port.js';
 import { AuditService } from '../audit/audit.service.js';
+import { CommissionService } from '../commissions/commission.service.js';
 import { PricingService, routeCost } from '../catalogue/pricing.service.js';
 import { ACCOUNTS, LedgerService } from '../ledger/ledger.service.js';
 import { RefundService } from '../refunds/refund.service.js';
@@ -52,6 +53,7 @@ export class FulfilmentService implements OnModuleInit {
     private readonly crypto: EncryptionService,
     private readonly audit: AuditService,
     private readonly config: AppConfig,
+    private readonly commissions: CommissionService,
   ) {}
 
   onModuleInit(): void {
@@ -340,6 +342,11 @@ export class FulfilmentService implements OnModuleInit {
       dedupeKey: `order.completed:${order.id}`,
       payload: { orderId: order.id },
     });
+    await this.outbox.add(tx, {
+      topic: 'commission.accrue',
+      dedupeKey: `commission.accrue:${order.id}`,
+      payload: { orderId: order.id },
+    });
   }
 
   private async failAndRefund(tx: PrismaTx, orderId: string, reason: string): Promise<void> {
@@ -444,6 +451,71 @@ export class FulfilmentService implements OnModuleInit {
           entityId: orderId,
           after: { outcome },
           metadata: { reason, requestId: ptx.requestId },
+        },
+        tx,
+      );
+    });
+  }
+
+  /**
+   * A delivered instant order whose provider later reversed the transaction (the provider
+   * refunded our float, the customer got no value). Staff confirm the reversal with the provider
+   * first. The settlement is posted in reverse (escrow holds the money again), the order fails
+   * with a full refund to where it was paid from, and the order's commissions are reversed.
+   */
+  async reverseDelivered(orderId: string, reason: string, actorId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'orders', orderId);
+      const order = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: { service: { select: { kind: true } } },
+      });
+      if (order.status !== 'SUCCESS')
+        throw AppError.conflict('ORDER_NOT_DELIVERED', 'Only delivered orders can be reversed.');
+      if (order.service.kind !== 'INSTANT')
+        throw AppError.conflict(
+          'NOT_INSTANT_ORDER',
+          'Assisted service orders are not reversed this way; refund them instead.',
+        );
+      const settle = await tx.ledgerTransaction.findUnique({
+        where: { idempotencyKey: `order:${orderId}:settle` },
+        include: { entries: true },
+      });
+      if (!settle)
+        throw AppError.conflict('NOT_SETTLED', 'This order has no settlement to reverse.');
+      await this.ledger.post(tx, {
+        kind: 'order.unsettled',
+        idempotencyKey: `order:${orderId}:unsettle`,
+        description: `Provider reversal — ${order.orderNumber}`,
+        orderId,
+        createdById: actorId,
+        entries: settle.entries.map((e) => ({
+          accountId: e.accountId,
+          direction: e.direction === 'DEBIT' ? ('CREDIT' as const) : ('DEBIT' as const),
+          amountKobo: e.amountKobo,
+        })),
+      });
+      await this.state.transition(tx, orderId, ['SUCCESS'], 'REQUIRES_REVIEW', {
+        reason: `Provider reversed delivery: ${reason}`,
+        actorId,
+      });
+      const reversed = await this.commissions.reverseForOrder(
+        tx,
+        orderId,
+        `Order reversed by provider: ${reason}`,
+        actorId,
+      );
+      await this.failAndRefund(tx, orderId, `Provider reversed the delivery: ${reason}`);
+      await this.audit.record(
+        {
+          action: 'order.reverse_delivery',
+          actorId,
+          actorType: 'STAFF',
+          entityType: 'order',
+          entityId: orderId,
+          before: { status: 'SUCCESS' },
+          after: { status: 'FAILED' },
+          metadata: { reason, commissionsReversed: reversed },
         },
         tx,
       );

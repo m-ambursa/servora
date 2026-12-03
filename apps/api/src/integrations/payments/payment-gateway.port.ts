@@ -35,9 +35,15 @@ export interface VerifyResult {
   paidAt?: Date;
   /** Gateway response minus card/customer PII, stored for disputes. */
   redacted: Record<string, unknown>;
+  /** The gateway's payment reference (reserved-account transfers carry the gateway's own). */
+  paymentReference?: string;
+  /** What was paid for, e.g. `{ type: 'RESERVED_ACCOUNT', reference: <our account reference> }`. */
+  product?: { type: string; reference: string };
 }
 
-export type WebhookKind = 'PAYMENT' | 'REFUND' | 'OTHER';
+/** RESERVED_ACCOUNT: a bank transfer into a dedicated account; `reference` is the gateway's
+ * transaction reference (there is no payment record of ours until it is verified). */
+export type WebhookKind = 'PAYMENT' | 'REFUND' | 'RESERVED_ACCOUNT' | 'OTHER';
 
 export interface ParsedWebhook {
   /** Stable id for de-duplication of redelivered webhooks. */
@@ -65,6 +71,55 @@ export interface RefundResult {
   state: RefundState;
   gatewayRefundRef?: string;
   message?: string;
+}
+
+export interface ReservedAccountRequest {
+  /** Ours, deterministic per wallet: creating twice can never reserve two accounts. */
+  accountReference: string;
+  accountName: string;
+  email: string;
+  customerName: string;
+  /** Sent to the gateway for the bank's KYC and never stored by us. Exactly one is set. */
+  bvn?: string;
+  nin?: string;
+}
+
+export interface ReservedBankAccount {
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+}
+
+export interface ReservedAccountDetails {
+  accountReference: string;
+  accountName: string;
+  status: string;
+  accounts: ReservedBankAccount[];
+}
+
+/** The gateway answered and said no (bad BVN/NIN, rejected details); safe to show the user. */
+export class ReservedAccountRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ReservedAccountRefusedError';
+  }
+}
+
+/** Dedicated bank accounts that fund a wallet by transfer (Monnify reserved accounts). */
+export interface ReservedAccountCapable {
+  /** Throws on network errors and timeouts: the outcome is unknown, look it up before retrying. */
+  createReservedAccount(req: ReservedAccountRequest): Promise<ReservedAccountDetails>;
+  /** `null` if the gateway has no account with this reference. */
+  getReservedAccount(accountReference: string): Promise<ReservedAccountDetails | null>;
+  /** Server-side verification of one transfer by the gateway's transaction reference. */
+  verifyTransfer(transactionReference: string): Promise<VerifyResult>;
+}
+
+export function supportsReservedAccounts(
+  g: PaymentGateway,
+): g is PaymentGateway & ReservedAccountCapable {
+  return 'createReservedAccount' in g && 'getReservedAccount' in g && 'verifyTransfer' in g;
 }
 
 export interface PaymentGateway {

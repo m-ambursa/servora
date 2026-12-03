@@ -185,6 +185,21 @@ export const DEFAULT_SETTINGS: Array<{ key: string; value: unknown; description:
   },
   { key: 'wallets.agent.enabled', value: true, description: 'Prepaid wallets for approved agents' },
   {
+    key: 'wallets.organization.enabled',
+    value: true,
+    description: 'Prepaid wallets for verified business (corporate) accounts',
+  },
+  {
+    key: 'commissions.hold_hours',
+    value: 24,
+    description: 'Commissions are credited to agent wallets this many hours after the sale',
+  },
+  {
+    key: 'referrals.window_days',
+    value: 365,
+    description: 'Referral commission is earned on purchases within this many days of sign-up',
+  },
+  {
     key: 'orders.payment_expiry_minutes',
     value: 30,
     description: 'Unpaid orders are cancelled after this many minutes',

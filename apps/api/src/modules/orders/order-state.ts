@@ -11,7 +11,8 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   FAILED: ['REFUND_PENDING'],
   REFUND_PENDING: ['REFUNDED', 'REQUIRES_REVIEW'],
   REQUIRES_REVIEW: ['SUCCESS', 'FAILED', 'REFUND_PENDING', 'PROCESSING'],
-  SUCCESS: ['REFUND_PENDING'],
+  // REQUIRES_REVIEW: the provider reversed a delivered transaction (FulfilmentService.reverseDelivered).
+  SUCCESS: ['REFUND_PENDING', 'REQUIRES_REVIEW'],
   REFUNDED: [],
   CANCELLED: [],
 };

@@ -13,6 +13,11 @@ export const TEMPLATE_CODES = [
   'service_request.updated',
   'service_request.staff_attention',
   'partner.assignment_offered',
+  'agent.application_received',
+  'agent.status_changed',
+  'organization.application_received',
+  'organization.status_changed',
+  'organization.member_added',
 ] as const;
 export type TemplateCode = (typeof TEMPLATE_CODES)[number];
 
@@ -62,6 +67,13 @@ export class NotificationRenderer {
         return this.requestAttention(payload);
       case 'partner.assignment_offered':
         return this.assignmentOffered(payload);
+      case 'agent.application_received':
+      case 'agent.status_changed':
+        return this.agent(template as TemplateCode, String(payload.agentId));
+      case 'organization.application_received':
+      case 'organization.status_changed':
+      case 'organization.member_added':
+        return this.organization(template as TemplateCode, String(payload.organizationId));
       default:
         throw new Error(`Unknown notification template ${template}`);
     }
@@ -267,6 +279,63 @@ export class NotificationRenderer {
     return {
       inApp: { title: 'New assignment', body: text, link: `/partner/requests/${r.id}` },
       email: { subject: `New assignment — ${r.requestNumber}`, text },
+    };
+  }
+
+  private async agent(template: TemplateCode, agentId: string): Promise<Rendered> {
+    const a = await this.prisma.agent.findUniqueOrThrow({ where: { id: agentId } });
+    if (template === 'agent.application_received') {
+      const text = `New agent application from ${a.businessName}. Review it in the admin portal.`;
+      return {
+        inApp: { title: 'Agent application', body: text, link: `/admin/agents/${a.id}` },
+        email: { subject: '[Servora] New agent application', text },
+      };
+    }
+    const reason = a.statusReason ? ` Reason: ${a.statusReason}` : '';
+    const text =
+      a.status === 'APPROVED'
+        ? `Your agent account for ${a.businessName} is active (${a.tier.toLowerCase()} tier). Fund your agent wallet and start selling at agent prices.`
+        : a.status === 'REJECTED'
+          ? `Your agent application for ${a.businessName} was not approved.${reason}`
+          : a.status === 'SUSPENDED'
+            ? `Your agent account for ${a.businessName} has been suspended.${reason} Contact support if you have questions.`
+            : `Your agent application for ${a.businessName} is being reviewed.`;
+    return {
+      inApp: { title: 'Agent account', body: text, link: '/agent' },
+      sms: text,
+      email: { subject: 'Your Servora agent account', text },
+    };
+  }
+
+  private async organization(template: TemplateCode, organizationId: string): Promise<Rendered> {
+    const o = await this.prisma.organization.findUniqueOrThrow({ where: { id: organizationId } });
+    const link = `/business/${o.id}`;
+    if (template === 'organization.application_received') {
+      const text = `New business account to verify: ${o.name}${o.rcNumber ? ` (${o.rcNumber})` : ''}.`;
+      return {
+        inApp: { title: 'Business account', body: text, link: `/admin/organizations/${o.id}` },
+        email: { subject: '[Servora] Business account to verify', text },
+      };
+    }
+    if (template === 'organization.member_added') {
+      const text = `You have been added to the business account ${o.name} on Servora.`;
+      return {
+        inApp: { title: 'Business account', body: text, link },
+        email: { subject: `You were added to ${o.name}`, text },
+      };
+    }
+    const reason = o.statusReason ? ` Reason: ${o.statusReason}` : '';
+    const text =
+      o.status === 'ACTIVE'
+        ? `${o.name} is verified. Members can now buy with the business wallet.`
+        : o.status === 'REJECTED'
+          ? `We could not verify ${o.name}.${reason}`
+          : o.status === 'SUSPENDED'
+            ? `${o.name} has been suspended.${reason}`
+            : `${o.name} is waiting for verification.`;
+    return {
+      inApp: { title: 'Business account', body: text, link },
+      email: { subject: `${o.name} — business account update`, text },
     };
   }
 }

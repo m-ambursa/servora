@@ -7,12 +7,19 @@ import {
   WebhooksController,
 } from './payments.controller.js';
 import { PaymentsService } from './payments.service.js';
+import { ReservedAccountsController } from './reserved-accounts.controller.js';
+import { ReservedAccountsService } from './reserved-accounts.service.js';
 
 @Global()
 @Module({
   imports: [WalletsModule],
-  controllers: [PaymentsController, WebhooksController, AdminPaymentsController],
-  providers: [GatewayRegistry, PaymentsService],
-  exports: [GatewayRegistry, PaymentsService],
+  controllers: [
+    PaymentsController,
+    WebhooksController,
+    AdminPaymentsController,
+    ReservedAccountsController,
+  ],
+  providers: [GatewayRegistry, PaymentsService, ReservedAccountsService],
+  exports: [GatewayRegistry, PaymentsService, ReservedAccountsService],
 })
 export class PaymentsModule {}

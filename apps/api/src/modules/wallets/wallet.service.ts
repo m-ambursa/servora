@@ -61,7 +61,11 @@ export class WalletService implements OnModuleInit {
 
   async isEnabled(type: WalletType, tx?: PrismaTx): Promise<boolean> {
     return this.settings.get(
-      type === 'AGENT' ? 'wallets.agent.enabled' : 'wallets.customer.enabled',
+      type === 'AGENT'
+        ? 'wallets.agent.enabled'
+        : type === 'ORGANIZATION'
+          ? 'wallets.organization.enabled'
+          : 'wallets.customer.enabled',
       tx,
     );
   }
@@ -98,6 +102,36 @@ export class WalletService implements OnModuleInit {
       'LIABILITY',
     );
     await tx.wallet.create({ data: { id: walletId, userId, type, ledgerAccountId: account.id } });
+    return tx.wallet.findUniqueOrThrow({
+      where: { id: walletId },
+      include: { ledgerAccount: true },
+    });
+  }
+
+  async findForOrganization(organizationId: string, tx?: PrismaTx) {
+    return (tx ?? this.prisma).wallet.findUnique({
+      where: { organizationId },
+      include: { ledgerAccount: true },
+    });
+  }
+
+  /** The organisation's single shared wallet, created on first use (serialised per organisation). */
+  async getOrCreateForOrganization(tx: PrismaTx, organizationId: string) {
+    const existing = await this.findForOrganization(organizationId, tx);
+    if (existing) return existing;
+    await lockRow(tx, 'organizations', organizationId);
+    const again = await this.findForOrganization(organizationId, tx);
+    if (again) return again;
+    const walletId = randomUUID();
+    const account = await this.ledger.ensureAccount(
+      tx,
+      `LIABILITY:WALLET:${walletId}`,
+      `organization wallet ${organizationId}`,
+      'LIABILITY',
+    );
+    await tx.wallet.create({
+      data: { id: walletId, organizationId, type: 'ORGANIZATION', ledgerAccountId: account.id },
+    });
     return tx.wallet.findUniqueOrThrow({
       where: { id: walletId },
       include: { ledgerAccount: true },
@@ -312,13 +346,15 @@ export class WalletService implements OnModuleInit {
         },
       ],
     });
-    await this.feed.record(tx, {
-      userId: wallet.userId,
-      type: 'ADJUSTMENT',
-      direction: credit ? 'CREDIT' : 'DEBIT',
-      amountKobo: amount,
-      description: credit ? 'Wallet credit' : 'Wallet debit',
-      reference: `adj-${key}`,
-    });
+    // Organisation wallets have no personal activity feed; their statement is the ledger.
+    if (wallet.userId)
+      await this.feed.record(tx, {
+        userId: wallet.userId,
+        type: 'ADJUSTMENT',
+        direction: credit ? 'CREDIT' : 'DEBIT',
+        amountKobo: amount,
+        description: credit ? 'Wallet credit' : 'Wallet debit',
+        reference: `adj-${key}`,
+      });
   }
 }

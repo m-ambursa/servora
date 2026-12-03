@@ -14,6 +14,9 @@ export const SETTING_SCHEMAS = {
   'refunds.default_destination': z.enum(['WALLET', 'ORIGINAL_METHOD']),
   'approvals.wallet_adjustment_threshold_kobo': koboString,
   'agents.default_pricing_model': z.enum(['DISCOUNT_AT_SALE', 'POST_SALE_COMMISSION']),
+  'wallets.organization.enabled': z.boolean(),
+  'commissions.hold_hours': z.number().int().min(0).max(720),
+  'referrals.window_days': z.number().int().min(1).max(3650),
   'privacy.consent_version': z.string().min(1),
 } as const;
 
@@ -29,6 +32,9 @@ const FALLBACKS: { [K in SettingKey]: SettingValue<K> } = {
   'refunds.default_destination': 'ORIGINAL_METHOD',
   'approvals.wallet_adjustment_threshold_kobo': '0',
   'agents.default_pricing_model': 'DISCOUNT_AT_SALE',
+  'wallets.organization.enabled': true,
+  'commissions.hold_hours': 24,
+  'referrals.window_days': 365,
   'privacy.consent_version': '2026-12',
 };
 

@@ -10,6 +10,9 @@ const LOCKABLE = [
   'approval_requests',
   'users',
   'service_requests',
+  'agents',
+  'agent_commissions',
+  'organizations',
 ] as const;
 type Lockable = (typeof LOCKABLE)[number];
 

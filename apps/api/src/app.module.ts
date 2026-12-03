@@ -29,6 +29,9 @@ import { VtuServicesModule } from './modules/vtu/vtu.module.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { WalletsModule } from './modules/wallets/wallets.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
+import { AgentsModule } from './modules/agents/agents.module.js';
+import { CommissionsModule } from './modules/commissions/commissions.module.js';
+import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
@@ -80,6 +83,9 @@ export class AppModule {
         SupportModule,
         ServiceRequestsModule,
         WhatsAppModule,
+        AgentsModule,
+        CommissionsModule,
+        OrganizationsModule,
       ],
     };
   }

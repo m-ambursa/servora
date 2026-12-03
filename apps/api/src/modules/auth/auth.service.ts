@@ -63,6 +63,17 @@ export class AuthService {
     });
     const passwordHash = await this.passwords.hash(input.password);
     const customerRole = await this.prisma.role.findUniqueOrThrow({ where: { code: 'CUSTOMER' } });
+    // First-touch referral: the agent whose code was used at sign-up, recorded once.
+    let referrerId: string | null = null;
+    if (input.referralCode) {
+      const agent = await this.prisma.agent.findUnique({
+        where: { referralCode: input.referralCode },
+        select: { id: true, status: true },
+      });
+      if (agent?.status !== 'APPROVED')
+        throw AppError.validation([{ path: 'referralCode', message: 'Unknown referral code' }]);
+      referrerId = agent.id;
+    }
 
     let userId: string;
     try {
@@ -73,6 +84,7 @@ export class AuthService {
             email: input.email ?? null,
             passwordHash,
             status: 'PENDING_VERIFICATION',
+            ...(referrerId ? { referredByAgentId: referrerId, referredAt: new Date() } : {}),
             roles: { create: { roleId: customerRole.id } },
             customerProfile: {
               create: {
@@ -85,7 +97,13 @@ export class AuthService {
           },
         });
         await this.audit.record(
-          { action: 'auth.register', actorId: user.id, entityType: 'user', entityId: user.id },
+          {
+            action: 'auth.register',
+            actorId: user.id,
+            entityType: 'user',
+            entityId: user.id,
+            ...(referrerId ? { metadata: { referredByAgentId: referrerId } } : {}),
+          },
           tx,
         );
         return user.id;
