@@ -318,6 +318,7 @@ model ServiceProduct {
   routes          ProductProviderRoute[]
   orderItems      OrderItem[]
   commissionRules CommissionRule[]
+  serviceRequests ServiceRequest[]
 
   @@index([serviceId, networkOrBiller])
   @@map("service_products")
@@ -869,31 +870,40 @@ enum ServiceRequestStatus {
 }
 
 model ServiceRequest {
-  id                String               @id @default(uuid(7)) @db.Uuid
-  requestNumber     String               @unique @map("request_number") @db.VarChar(24)
-  userId            String               @map("user_id") @db.Uuid
-  serviceId         String               @map("service_id") @db.Uuid
-  orderId           String?              @unique @map("order_id") @db.Uuid
-  type              ServiceRequestType
-  status            ServiceRequestStatus @default(DRAFT)
+  id                   String               @id @default(uuid(7)) @db.Uuid
+  requestNumber        String               @unique @map("request_number") @db.VarChar(24)
+  userId               String               @map("user_id") @db.Uuid
+  serviceId            String               @map("service_id") @db.Uuid
+  orderId              String?              @unique @map("order_id") @db.Uuid
+  type                 ServiceRequestType
+  status               ServiceRequestStatus @default(DRAFT)
   /// Non-sensitive form fields.
-  formData          Json                 @default("{}") @map("form_data")
+  formData             Json                 @default("{}") @map("form_data")
   /// Sensitive fields (e.g. NIN), AES-256-GCM encrypted JSON.
-  sensitiveDataEnc  String?              @map("sensitive_data_enc")
+  sensitiveDataEnc     String?              @map("sensitive_data_enc")
   /// HMAC blind index of NIN for exact-match lookup without decryption.
-  ninBlindIndex     String?              @map("nin_blind_index") @db.VarChar(64)
+  ninBlindIndex        String?              @map("nin_blind_index") @db.VarChar(64)
   /// Official reference once issued (e.g. RC/BN number).
-  officialReference String?              @map("official_reference") @db.VarChar(64)
-  assignedManagerId String?              @map("assigned_manager_id") @db.Uuid
-  submittedAt       DateTime?            @map("submitted_at") @db.Timestamptz
-  completedAt       DateTime?            @map("completed_at") @db.Timestamptz
-  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz
+  officialReference    String?              @map("official_reference") @db.VarChar(64)
+  assignedManagerId    String?              @map("assigned_manager_id") @db.Uuid
+  /// Product (and so the price) chosen for this request.
+  productId            String?              @map("product_id") @db.Uuid
+  channel              Channel              @default(WEB)
+  /// Version of the intermediary notice the customer accepted at submission.
+  disclaimerVersion    String?              @map("disclaimer_version") @db.VarChar(32)
+  disclaimerAcceptedAt DateTime?            @map("disclaimer_accepted_at") @db.Timestamptz
+  /// Why the request was rejected or cancelled (shown to the customer).
+  closureReason        String?              @map("closure_reason")
+  submittedAt          DateTime?            @map("submitted_at") @db.Timestamptz
+  completedAt          DateTime?            @map("completed_at") @db.Timestamptz
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz
 
   user            User                  @relation("RequestOwner", fields: [userId], references: [id])
   service         Service               @relation(fields: [serviceId], references: [id])
   order           Order?                @relation(fields: [orderId], references: [id])
   assignedManager User?                 @relation("RequestManager", fields: [assignedManagerId], references: [id])
+  product         ServiceProduct?       @relation(fields: [productId], references: [id])
   events          ServiceRequestEvent[]
   assignments     PartnerAssignment[]
   documents       Document[]
@@ -905,15 +915,25 @@ model ServiceRequest {
   @@map("service_requests")
 }
 
+enum ServiceRequestEventKind {
+  /// Status change.
+  STATUS
+  /// Staff or partner note (internal unless visibleToCustomer).
+  NOTE
+  /// Message from the customer (e.g. answering a request for information).
+  CUSTOMER_MESSAGE
+}
+
 model ServiceRequestEvent {
-  id                String                @id @default(uuid(7)) @db.Uuid
-  serviceRequestId  String                @map("service_request_id") @db.Uuid
-  fromStatus        ServiceRequestStatus? @map("from_status")
-  toStatus          ServiceRequestStatus  @map("to_status")
+  id                String                  @id @default(uuid(7)) @db.Uuid
+  serviceRequestId  String                  @map("service_request_id") @db.Uuid
+  kind              ServiceRequestEventKind @default(STATUS)
+  fromStatus        ServiceRequestStatus?   @map("from_status")
+  toStatus          ServiceRequestStatus    @map("to_status")
   note              String?
-  visibleToCustomer Boolean               @default(true) @map("visible_to_customer")
-  actorId           String?               @map("actor_id") @db.Uuid
-  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  visibleToCustomer Boolean                 @default(true) @map("visible_to_customer")
+  actorId           String?                 @map("actor_id") @db.Uuid
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz
 
   serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id])
 
@@ -933,16 +953,18 @@ enum PartnerStatus {
 }
 
 model Partner {
-  id            String        @id @default(uuid(7)) @db.Uuid
-  type          PartnerType
-  name          String        @db.VarChar(200)
-  licenceNumber String?       @map("licence_number") @db.VarChar(64)
-  email         String?       @db.VarChar(254)
-  phone         String?       @db.VarChar(16)
-  status        PartnerStatus @default(ACTIVE)
-  userId        String?       @unique @map("user_id") @db.Uuid
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  id               String        @id @default(uuid(7)) @db.Uuid
+  type             PartnerType
+  name             String        @db.VarChar(200)
+  licenceNumber    String?       @map("licence_number") @db.VarChar(64)
+  /// Accreditation expiry; an expired partner cannot be assigned work.
+  licenceExpiresAt DateTime?     @map("licence_expires_at") @db.Timestamptz
+  email            String?       @db.VarChar(254)
+  phone            String?       @db.VarChar(16)
+  status           PartnerStatus @default(ACTIVE)
+  userId           String?       @unique @map("user_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
   user        User?               @relation(fields: [userId], references: [id])
   assignments PartnerAssignment[]
@@ -966,6 +988,7 @@ model PartnerAssignment {
   feeKobo          BigInt?          @map("fee_kobo")
   assignedById     String?          @map("assigned_by") @db.Uuid
   notes            String?
+  respondedAt      DateTime?        @map("responded_at") @db.Timestamptz
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -1011,7 +1034,14 @@ model Document {
   sizeBytes        BigInt?            @map("size_bytes")
   sha256           String?            @db.VarChar(64)
   scanStatus       ScanStatus         @default(PENDING) @map("scan_status")
+  /// Scanner verdict detail (e.g. signature name); never file contents.
+  scanDetail       String?            @map("scan_detail") @db.VarChar(200)
+  scannedAt        DateTime?          @map("scanned_at") @db.Timestamptz
   visibility       DocumentVisibility @default(CUSTOMER)
+  /// Who uploaded it (the customer, staff or a partner).
+  uploadedById     String?            @map("uploaded_by") @db.Uuid
+  /// The presigned upload URL stops working at this time; unfinished uploads are swept after it.
+  uploadExpiresAt  DateTime?          @map("upload_expires_at") @db.Timestamptz
   uploadedAt       DateTime?          @map("uploaded_at") @db.Timestamptz
   deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
@@ -1022,6 +1052,7 @@ model Document {
 
   @@index([ownerUserId])
   @@index([serviceRequestId])
+  @@index([uploadedAt, uploadExpiresAt])
   @@map("documents")
 }
 

@@ -207,6 +207,16 @@ export class OrdersService {
       description: `${service.name} — ${order.orderNumber}`,
       reference: `purchase-${order.id}`,
     });
+    if (service.kind === 'ASSISTED') {
+      // Assisted services are worked by people, not providers (ADR-0015); the request workflow
+      // tells the customer about the payment.
+      await this.outbox.add(tx, {
+        topic: 'service_request.paid',
+        dedupeKey: `service_request.paid:${order.id}`,
+        payload: { orderId: order.id },
+      });
+      return;
+    }
     await this.outbox.add(tx, {
       topic: 'order.paid',
       dedupeKey: `order.paid:${order.id}`,

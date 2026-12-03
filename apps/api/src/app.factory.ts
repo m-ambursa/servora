@@ -3,7 +3,8 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
-import { json, urlencoded } from 'express';
+import { json, raw, urlencoded } from 'express';
+import { MAX_UPLOAD_BYTES } from '@servora/shared';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
@@ -42,6 +43,11 @@ export async function createApp(
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
+  // Development/test local document storage receives files as the raw request body.
+  app.use(
+    `/${API_PREFIX}/storage/local`,
+    raw({ type: () => true, limit: MAX_UPLOAD_BYTES + 1024 }),
+  );
   // Raw body is retained for webhook signature verification (Phase 2).
   app.use(
     json({

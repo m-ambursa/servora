@@ -9,6 +9,7 @@ const LOCKABLE = [
   'provider_transactions',
   'approval_requests',
   'users',
+  'service_requests',
 ] as const;
 type Lockable = (typeof LOCKABLE)[number];
 

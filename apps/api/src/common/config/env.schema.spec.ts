@@ -18,6 +18,12 @@ const PROD_CHANNELS = {
   WHATSAPP_VERIFY_TOKEN: 'verify-token',
   EMAIL_PROVIDER: 'smtp',
   SMTP_URL: 'smtps://user:pass@smtp.example.com:465',
+  STORAGE_PROVIDER: 's3',
+  S3_BUCKET: 'servora-documents',
+  S3_REGION: 'eu-west-2',
+  S3_ACCESS_KEY_ID: 'AKIA-test',
+  S3_SECRET_ACCESS_KEY: 'secret',
+  SCANNER_PROVIDER: 'clamav',
 };
 
 const issues = (env: Record<string, string>) => {
@@ -56,6 +62,14 @@ describe('environment validation', () => {
     const staging = issues({ ...valid, APP_ENV: 'staging' });
     expect(staging).toContainEqual(expect.stringMatching(/^WHATSAPP_PROVIDER: mock adapters/));
     expect(staging).toContainEqual(expect.stringMatching(/^EMAIL_PROVIDER: mock adapters/));
+    expect(staging).toContainEqual(expect.stringMatching(/^STORAGE_PROVIDER: local storage/));
+    expect(staging).toContainEqual(expect.stringMatching(/^SCANNER_PROVIDER: mock adapters/));
+    expect(
+      issues({ ...valid, APP_ENV: 'staging', ...PROD_CHANNELS, S3_SECRET_ACCESS_KEY: '' }),
+    ).toContainEqual(expect.stringMatching(/^S3_BUCKET/));
+    expect(
+      issues({ ...valid, APP_ENV: 'staging', ...PROD_CHANNELS, S3_SSE: 'aws:kms' }),
+    ).toContainEqual(expect.stringMatching(/^S3_KMS_KEY_ID/));
     expect(
       issues({ ...valid, APP_ENV: 'staging', ...PROD_CHANNELS, WHATSAPP_APP_SECRET: '' }),
     ).toContainEqual(expect.stringMatching(/^WHATSAPP_ACCESS_TOKEN/));

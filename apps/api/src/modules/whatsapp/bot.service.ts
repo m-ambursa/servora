@@ -7,6 +7,9 @@ import {
   maskPhone,
   nairaToKobo,
   normalizeNigerianPhone,
+  SERVICE_REQUEST_SLUGS,
+  SERVICE_REQUEST_TYPE_INFO,
+  type ServiceRequestType,
 } from '@servora/shared';
 import { AppConfig } from '../../common/config/app-config.js';
 import { AppError } from '../../common/errors/app-error.js';
@@ -20,7 +23,9 @@ import {
   type WhatsAppSender,
 } from '../../integrations/whatsapp/whatsapp.port.js';
 import { AuditService } from '../audit/audit.service.js';
+import { PricingService } from '../catalogue/pricing.service.js';
 import { OrdersService } from '../orders/orders.service.js';
+import { humanStatus } from '../service-requests/service-request-state.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { SupportService } from '../support/support.service.js';
 import {
@@ -126,6 +131,7 @@ export class BotService implements OnModuleInit {
     private readonly support: SupportService,
     private readonly audit: AuditService,
     private readonly config: AppConfig,
+    private readonly pricing: PricingService,
     @Inject(WHATSAPP_SENDER) private readonly sender: WhatsAppSender,
   ) {}
 
@@ -318,18 +324,8 @@ export class BotService implements OnModuleInit {
         return this.startCable(ctx);
       case '5':
       case '6':
-      case '7': {
-        const what = MENU[Number(n) - 1]![1];
-        await this.reply(ctx, {
-          kind: 'buttons',
-          body: `${what} requests are handled by our team with licensed partners. Online requests are opening soon — for now, talk to our support team and they will guide you.`,
-          buttons: [
-            { id: 'm:9', title: 'Talk to support' },
-            { id: 'menu', title: 'Main menu' },
-          ],
-        });
-        return;
-      }
+      case '7':
+        return this.assistedInfo(ctx, Number(n) as 5 | 6 | 7);
       case '8':
         return this.startTrack(ctx);
       case '9':
@@ -881,16 +877,18 @@ export class BotService implements OnModuleInit {
         })
       : [];
     if (orders.length === 0) {
+      // Requests (SR-…) can exist without a paid order: still accept a typed number.
+      await this.save(ctx, { flow: 'TRACK', step: 'pick', errors: 0, data: {} });
       await this.reply(ctx, {
         kind: 'text',
-        body: 'You have no orders yet. Reply MENU to buy something.',
+        body: 'You have no orders yet. If you have a request number (SR-…), type it now, or reply MENU.',
       });
       return;
     }
     await this.ask(
       ctx,
       { flow: 'TRACK', step: 'pick', data: {} },
-      'Your recent orders — choose one, or type an order number (e.g. SVR-ABC123…):',
+      'Your recent orders — choose one, or type an order or request number (e.g. SVR-ABC123… or SR-ABC123…):',
       orders.map((o) => ({
         id: `o:${o.id}`,
         title: o.orderNumber,
@@ -902,8 +900,14 @@ export class BotService implements OnModuleInit {
   }
 
   private async track(ctx: Ctx, st: ConversationState): Promise<void> {
+    if (!st.data.opts && !/^(SR|SVR)-[A-Z0-9]{6,20}$/i.test(ctx.input)) {
+      // No order list was offered (customer has no orders): treat anything else as a menu choice.
+      await this.endFlow(ctx);
+      return this.menuChoice(ctx);
+    }
     const user = await this.prisma.user.findUnique({ where: { phone: `+${ctx.waId}` } });
     if (!user) return this.endAndMenu(ctx);
+    if (/^SR-[A-Z0-9]{6,20}$/i.test(ctx.input)) return this.trackRequest(ctx, user.id);
     const typed = /^SVR-[A-Z0-9]{6,20}$/i.test(ctx.input) ? ctx.input.toUpperCase() : null;
     let id: string | null = null;
     if (!typed) {
@@ -934,6 +938,91 @@ export class BotService implements OnModuleInit {
       lines.push('Our team is confirming the result with the provider. You will be notified here.');
     lines.push(`\nDetails: ${this.config.get('WEB_APP_URL')}/orders/${order.id}`);
     await this.reply(ctx, { kind: 'text', body: lines.join('\n') });
+  }
+
+  // ── 5–7. Assisted services ──
+
+  /**
+   * CAC, NIN and affidavit requests need forms and identity documents, which are collected on the
+   * website (documents are scanned and stored securely). The chat explains what is needed and
+   * links to the form; progress updates come back here.
+   */
+  private async assistedInfo(ctx: Ctx, n: 5 | 6 | 7): Promise<void> {
+    const types: Record<5 | 6 | 7, ServiceRequestType[]> = {
+      5: ['CAC_BUSINESS_NAME', 'CAC_LIMITED_COMPANY'],
+      6: ['NIN_ENROLMENT', 'NIN_MODIFICATION'],
+      7: ['AFFIDAVIT'],
+    };
+    const web = this.config.get('WEB_APP_URL');
+    const lines: string[] = [];
+    for (const type of types[n]) {
+      const info = SERVICE_REQUEST_TYPE_INFO[type];
+      const from = await this.lowestPrice(type);
+      if (from === null) continue;
+      const docs = info.documents
+        .filter((d) => d.min > 0)
+        .map((d) => d.label.toLowerCase())
+        .join(', ');
+      lines.push(
+        `*${info.title}* — from ${formatNaira(from)}\n${info.summary}\nYou will need: ${docs}.\nStart here: ${web}/requests/new/${SERVICE_REQUEST_SLUGS[type]}`,
+      );
+    }
+    const what = MENU[n - 1]![1];
+    if (lines.length === 0) {
+      await this.reply(ctx, {
+        kind: 'buttons',
+        body: `${what} requests are not open yet. Talk to our support team and they will guide you.`,
+        buttons: [
+          { id: 'm:9', title: 'Talk to support' },
+          { id: 'menu', title: 'Main menu' },
+        ],
+      });
+      return;
+    }
+    const authority = SERVICE_REQUEST_TYPE_INFO[types[n][0]!].authority;
+    await this.reply(ctx, {
+      kind: 'buttons',
+      body:
+        `${lines.join('\n\n')}\n\nForms and documents are completed securely on our website. ` +
+        `We are not ${authority}: accredited partners do the official work, and we keep you ` +
+        `updated here. Track any request by replying 8 and its number (SR-…).`,
+      buttons: [
+        { id: 'm:9', title: 'Talk to support' },
+        { id: 'menu', title: 'Main menu' },
+      ],
+    });
+  }
+
+  private async lowestPrice(type: ServiceRequestType): Promise<bigint | null> {
+    const info = SERVICE_REQUEST_TYPE_INFO[type];
+    const products = await this.prisma.serviceProduct.findMany({
+      where: { isActive: true, service: { code: info.serviceCode, isActive: true } },
+    });
+    let best: bigint | null = null;
+    for (const p of products) {
+      if ((p.attributes as Record<string, unknown>).requestType !== type) continue;
+      const q = await this.pricing.quote(p.id, { audience: 'CUSTOMER' }).catch(() => null);
+      if (q && (best === null || q.totalKobo < best)) best = q.totalKobo;
+    }
+    return best;
+  }
+
+  private async trackRequest(ctx: Ctx, userId: string): Promise<void> {
+    const r = await this.prisma.serviceRequest.findFirst({
+      where: { userId, requestNumber: ctx.input.toUpperCase() },
+    });
+    if (!r) throw new Reprompt('I could not find that request on your account.');
+    await this.endFlow(ctx);
+    const info = SERVICE_REQUEST_TYPE_INFO[r.type as ServiceRequestType];
+    await this.reply(ctx, {
+      kind: 'text',
+      body: [
+        `*${r.requestNumber}*`,
+        info.title,
+        `Status: ${humanStatus(r.status)}`,
+        `\nDetails: ${this.config.get('WEB_APP_URL')}/requests/${r.id}`,
+      ].join('\n'),
+    });
   }
 
   // ── 9. Support ──

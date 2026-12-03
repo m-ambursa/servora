@@ -19,9 +19,11 @@ import { RefundsModule } from './modules/refunds/refunds.module.js';
 import { PaymentGatewaysModule } from './integrations/payments/payment-gateways.module.js';
 import { VtuModule } from './integrations/vtu/vtu.module.js';
 import { EmailModule } from './integrations/email/email.module.js';
+import { StorageModule } from './integrations/storage/storage.module.js';
 import { WhatsAppIntegrationModule } from './integrations/whatsapp/whatsapp.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { SupportModule } from './modules/support/support.module.js';
+import { ServiceRequestsModule } from './modules/service-requests/service-requests.module.js';
 import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
 import { VtuServicesModule } from './modules/vtu/vtu.module.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
@@ -57,6 +59,7 @@ export class AppModule {
         AuditModule,
         SmsModule,
         EmailModule,
+        StorageModule,
         WhatsAppIntegrationModule,
         NotificationsModule,
         AuthModule,
@@ -75,6 +78,7 @@ export class AppModule {
         VtuModule,
         VtuServicesModule,
         SupportModule,
+        ServiceRequestsModule,
         WhatsAppModule,
       ],
     };

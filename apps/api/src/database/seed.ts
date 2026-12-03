@@ -2,6 +2,7 @@ import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, ROLE_CODES } from '@servora/
 import * as argon2 from 'argon2';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import {
+  ASSISTED_PRODUCTS,
   DEFAULT_SETTINGS,
   ROLE_DEFINITIONS,
   SERVICE_CATALOGUE,
@@ -76,6 +77,21 @@ export async function seed(prisma: PrismaClient, opts: SeedOptions = {}): Promis
         create: { ...svc, categoryId: category.id, isActive: false, sortOrder: order++ },
       });
     }
+  }
+  for (const [i, p] of ASSISTED_PRODUCTS.entries()) {
+    const service = await prisma.service.findUniqueOrThrow({ where: { code: p.serviceCode } });
+    await prisma.serviceProduct.upsert({
+      where: { code: p.code },
+      update: { name: p.name, attributes: p.attributes },
+      create: {
+        serviceId: service.id,
+        code: p.code,
+        name: p.name,
+        faceValueKobo: 0n,
+        attributes: p.attributes,
+        sortOrder: i,
+      },
+    });
   }
   log('service catalogue seeded');
 

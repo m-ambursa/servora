@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export const ADMIN_URL =
   process.env.TEST_DATABASE_ADMIN_URL ?? 'postgresql://servora:servora@localhost:5432/postgres';
@@ -25,5 +27,8 @@ export function testEnv(dbName: string): Record<string, string> {
     LOG_LEVEL: 'silent',
     SMS_PROVIDER: 'mock',
     SWAGGER_ENABLED: 'false',
+    STORAGE_PROVIDER: 'local',
+    STORAGE_LOCAL_DIR: join(tmpdir(), 'servora-test-storage', dbName),
+    SCANNER_PROVIDER: 'mock',
   };
 }

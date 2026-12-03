@@ -271,13 +271,53 @@ describe('menu and session handling', () => {
     expect(again[0]!.kind).toBe('list');
   });
 
-  it('CAC, NIN and affidavit point to support for now', async () => {
+  it('CAC, NIN and affidavit: support until priced, then price, documents and the form link', async () => {
     const waId = newWaId();
     for (const n of ['5', '6', '7']) {
       const r = await say(waId, n);
-      expect(bodyOf(r[0]!)).toMatch(/talk to our support team/);
+      expect(bodyOf(r[0]!)).toMatch(/not open yet. Talk to our support team/);
       expect(idsOf(r[0]!)).toEqual(['m:9', 'menu']);
     }
+    await ctx.prisma.service.update({
+      where: { code: 'CAC_BUSINESS_NAME' },
+      data: { isActive: true },
+    });
+    const bn = await ctx.prisma.serviceProduct.findUniqueOrThrow({ where: { code: 'CAC-BN' } });
+    await ctx.prisma.servicePricing.create({
+      data: {
+        productId: bn.id,
+        audience: 'CUSTOMER',
+        mode: 'FIXED',
+        priceKobo: 2_500_000n,
+        feeKobo: 0n,
+        effectiveFrom: new Date(Date.now() - 60_000),
+      },
+    });
+    const r = await say(waId, '5');
+    const body = bodyOf(r[0]!);
+    expect(body).toMatch(/Business name registration\* — from ₦25,000/);
+    expect(body).toMatch(/valid id, passport photograph, signature/);
+    expect(body).toContain('https://app.servora.test/requests/new/cac-business-name');
+    expect(body).toMatch(/We are not Corporate Affairs Commission/);
+    expect(body).not.toMatch(/limited company/i); // LTD has no price yet
+
+    // Tracking by request number.
+    const user = await ctx.prisma.user.create({
+      data: { phone: `+${waId}`, passwordHash: 'x', status: 'ACTIVE' },
+    });
+    const sr = await ctx.prisma.serviceRequest.create({
+      data: {
+        requestNumber: `SR-WA${Date.now().toString().slice(-8)}`,
+        userId: user.id,
+        serviceId: bn.serviceId,
+        type: 'CAC_BUSINESS_NAME',
+        status: 'UNDER_REVIEW',
+      },
+    });
+    await say(waId, '8');
+    const t = await say(waId, sr.requestNumber);
+    expect(all(t)).toMatch(/Status: under review/);
+    expect(all(t)).toContain(`/requests/${sr.id}`);
   });
 
   it('an expired session says so and restarts; CANCEL clears the flow', async () => {

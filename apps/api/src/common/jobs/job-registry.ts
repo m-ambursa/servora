@@ -8,6 +8,7 @@ export const QUEUE_NAMES = [
   'maintenance',
   'notifications',
   'whatsapp',
+  'documents',
 ] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 export const DEAD_LETTER_QUEUE = 'dead-letter';

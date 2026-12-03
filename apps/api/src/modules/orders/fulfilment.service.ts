@@ -69,6 +69,11 @@ export class FulfilmentService implements OnModuleInit {
 
   /** Claims a PAID order (CAS PAID → PROCESSING) and makes the first provider attempt. */
   async start(orderId: string): Promise<void> {
+    const kind = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { service: { select: { kind: true } } },
+    });
+    if (kind?.service.kind !== 'INSTANT') return; // Assisted orders follow the request workflow.
     const claimed = await this.prisma.$transaction(async (tx) => {
       await lockRow(tx, 'orders', orderId);
       return (
@@ -435,7 +440,11 @@ export class FulfilmentService implements OnModuleInit {
     for (const s of stale) await this.applyResult(s.id, null, null, 0);
     // Orders stuck in PAID (fulfilment job lost) are re-enqueued; the CAS makes this harmless.
     const paid = await this.prisma.order.findMany({
-      where: { status: 'PAID', paidAt: { lt: new Date(Date.now() - olderThanMs) } },
+      where: {
+        status: 'PAID',
+        paidAt: { lt: new Date(Date.now() - olderThanMs) },
+        service: { kind: 'INSTANT' },
+      },
       select: { id: true },
       take: 100,
     });

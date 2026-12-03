@@ -31,6 +31,11 @@ export const ROLE_DEFINITIONS: Record<
     description: 'CAC, NIN assistance and affidavit requests',
     isStaff: true,
   },
+  PARTNER: {
+    name: 'Accredited partner',
+    description: 'CAC agent, NIMC partner or legal practitioner working assigned requests',
+    isStaff: false,
+  },
 };
 
 type AccountType = 'ASSET' | 'LIABILITY' | 'REVENUE' | 'EXPENSE' | 'EQUITY';
@@ -119,6 +124,56 @@ export const SERVICE_CATALOGUE = [
       },
     ],
   },
+];
+
+/**
+ * Assisted-service options. Seeded without prices: the services stay unavailable until staff set
+ * a price (government fees change, so none are hard-coded). `faceValueKobo` 0 = no provider face
+ * value; the selling price comes from service_pricing.
+ */
+export const ASSISTED_PRODUCTS: Array<{
+  serviceCode: string;
+  code: string;
+  name: string;
+  attributes: Record<string, string>;
+}> = [
+  {
+    serviceCode: 'CAC_BUSINESS_NAME',
+    code: 'CAC-BN',
+    name: 'Business name registration',
+    attributes: { requestType: 'CAC_BUSINESS_NAME' },
+  },
+  {
+    serviceCode: 'CAC_LIMITED_COMPANY',
+    code: 'CAC-LTD',
+    name: 'Private limited company (LTD)',
+    attributes: { requestType: 'CAC_LIMITED_COMPANY' },
+  },
+  {
+    serviceCode: 'NIN_ASSISTANCE',
+    code: 'NIN-ENROLMENT',
+    name: 'NIN enrolment assistance',
+    attributes: { requestType: 'NIN_ENROLMENT' },
+  },
+  {
+    serviceCode: 'NIN_ASSISTANCE',
+    code: 'NIN-MODIFICATION',
+    name: 'NIN data modification assistance',
+    attributes: { requestType: 'NIN_MODIFICATION' },
+  },
+  ...(
+    [
+      ['CHANGE_OF_NAME', 'Change of name'],
+      ['LOSS_OF_DOCUMENT', 'Loss of document'],
+      ['AGE_DECLARATION', 'Declaration of age'],
+      ['GENERAL', 'General sworn declaration'],
+    ] as const
+  ).map(([type, name]) => ({
+    serviceCode: 'AFFIDAVIT',
+    code: `AFFIDAVIT-${type.replace(/_/g, '-')}`,
+    name: `Affidavit: ${name.toLowerCase()}`,
+    attributes: { requestType: 'AFFIDAVIT', affidavitType: type },
+  })),
 ];
 
 /** Secure defaults (see IMPLEMENTATION_PLAN.md §1). */

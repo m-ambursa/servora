@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   isStaffRole,
+  requiresMfa,
   normalizeNigerianPhone,
   type LoginInput,
   type RegisterInput,
@@ -336,7 +337,7 @@ export class AuthService {
       kind: 'session',
       userId: user.id,
       tokens: await this.buildTokens(user.id, session.id, refreshToken, session.expiresAt),
-      mfaSetupRequired: isStaff && !user.totpEnabledAt,
+      mfaSetupRequired: user.roles.some((r) => requiresMfa(r.role.code)) && !user.totpEnabledAt,
       passwordChangeRequired: user.mustChangePassword,
     };
   }

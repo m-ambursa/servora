@@ -19,6 +19,7 @@ export const ROLE_CODES = [
   'FINANCE_ADMIN',
   'SUPPORT',
   'SERVICE_MANAGER',
+  'PARTNER',
 ] as const;
 export type RoleCode = (typeof ROLE_CODES)[number];
 
@@ -33,6 +34,16 @@ export const STAFF_ROLES: readonly RoleCode[] = [
 
 export function isStaffRole(role: string): boolean {
   return (STAFF_ROLES as readonly string[]).includes(role);
+}
+
+/**
+ * Roles that must use TOTP two-factor authentication: staff, and partners (they see customers'
+ * identity documents and NIN details).
+ */
+export const MFA_REQUIRED_ROLES: readonly RoleCode[] = [...STAFF_ROLES, 'PARTNER'];
+
+export function requiresMfa(role: string): boolean {
+  return (MFA_REQUIRED_ROLES as readonly string[]).includes(role);
 }
 
 /** Permission catalogue: `resource:action`. Checked on the backend by PermissionsGuard. */
@@ -70,6 +81,8 @@ export const PERMISSIONS = {
   SERVICE_REQUESTS_MANAGE: 'service_requests:manage',
   PARTNERS_MANAGE: 'partners:manage',
   DOCUMENTS_READ_SENSITIVE: 'documents:read_sensitive',
+  /** Accredited partner portal (assignments offered to the partner linked to this user). */
+  PARTNER_PORTAL: 'partner_portal:access',
   SUPPORT_READ: 'support:read',
   SUPPORT_RESPOND: 'support:respond',
   SUPPORT_ESCALATE: 'support:escalate',
@@ -90,7 +103,9 @@ const P = PERMISSIONS;
 export const DEFAULT_ROLE_PERMISSIONS: Record<RoleCode, readonly PermissionCode[]> = {
   CUSTOMER: [],
   AGENT: [],
-  SUPER_ADMIN: ALL_PERMISSIONS,
+  PARTNER: [P.PARTNER_PORTAL],
+  // The partner portal is for partner accounts only; staff act through the admin API.
+  SUPER_ADMIN: ALL_PERMISSIONS.filter((p) => p !== P.PARTNER_PORTAL),
   OPERATIONS_ADMIN: [
     P.CUSTOMERS_READ,
     P.AGENTS_READ,

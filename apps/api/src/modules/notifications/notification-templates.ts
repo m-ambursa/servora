@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { formatNaira } from '@servora/shared';
+import { formatNaira, SERVICE_REQUEST_TYPE_INFO, type ServiceRequestType } from '@servora/shared';
 import { EncryptionService } from '../../common/crypto/encryption.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 
@@ -10,6 +10,9 @@ export const TEMPLATE_CODES = [
   'refund.completed',
   'support.reply',
   'provider.low_balance',
+  'service_request.updated',
+  'service_request.staff_attention',
+  'partner.assignment_offered',
 ] as const;
 export type TemplateCode = (typeof TEMPLATE_CODES)[number];
 
@@ -53,6 +56,12 @@ export class NotificationRenderer {
         return this.supportReply(String(payload.ticketId));
       case 'provider.low_balance':
         return this.lowBalance(payload);
+      case 'service_request.updated':
+        return this.requestUpdated(payload);
+      case 'service_request.staff_attention':
+        return this.requestAttention(payload);
+      case 'partner.assignment_offered':
+        return this.assignmentOffered(payload);
       default:
         throw new Error(`Unknown notification template ${template}`);
     }
@@ -175,6 +184,89 @@ export class NotificationRenderer {
         link: `/admin/providers/${p.id}`,
       },
       email: { subject: `[Servora] ${p.code} float low`, text },
+    };
+  }
+
+  /**
+   * Customer updates on assisted-service requests. Only the request number, service name and
+   * status: never names, NINs or document contents.
+   */
+  private async requestUpdated(payload: Record<string, unknown>): Promise<Rendered> {
+    const r = await this.prisma.serviceRequest.findUniqueOrThrow({
+      where: { id: String(payload.serviceRequestId) },
+    });
+    const title = SERVICE_REQUEST_TYPE_INFO[r.type as ServiceRequestType].title;
+    const ref = `${title} (${r.requestNumber})`;
+    const status = String(payload.status);
+    const lines: Record<string, { title: string; body: string }> = {
+      SUBMITTED: {
+        title: 'Request received',
+        body: `We received your payment and your request ${ref}. Our team will review it shortly.`,
+      },
+      UNDER_REVIEW: { title: 'Request under review', body: `Our team is reviewing ${ref}.` },
+      AWAITING_CUSTOMER_INFO: {
+        title: 'We need more information',
+        body: `We need more information to continue with ${ref}. Please open the request to reply.`,
+      },
+      ASSIGNED: {
+        title: 'Partner assigned',
+        body: `An accredited partner has been assigned to ${ref}.`,
+      },
+      IN_PROGRESS: { title: 'Work started', body: `Work has started on ${ref}.` },
+      SUBMITTED_TO_AUTHORITY: {
+        title: 'Submitted to the authority',
+        body: `${ref} has been submitted to the authority. We will update you when they respond.`,
+      },
+      COMPLETED: {
+        title: 'Request completed',
+        body: `${ref} is complete. Your documents are ready to download.`,
+      },
+      REJECTED: {
+        title: 'Request rejected',
+        body: `${ref} could not be completed. Open the request for the reason and refund details.`,
+      },
+      CANCELLED: { title: 'Request cancelled', body: `${ref} was cancelled.` },
+    };
+    const line =
+      payload.kind === 'note'
+        ? { title: 'New message on your request', body: `There is a new message on ${ref}.` }
+        : (lines[status] ?? { title: 'Request updated', body: `${ref} was updated.` });
+    const important = ['AWAITING_CUSTOMER_INFO', 'COMPLETED', 'REJECTED'].includes(status);
+    return {
+      inApp: { ...line, link: `/requests/${r.id}` },
+      ...(important && payload.kind !== 'note' ? { sms: line.body } : {}),
+      email: { subject: `${line.title} — ${r.requestNumber}`, text: line.body },
+      whatsapp: {
+        text: line.body,
+        template: { name: 'service_request_update', params: [r.requestNumber, line.title] },
+      },
+    };
+  }
+
+  private async requestAttention(payload: Record<string, unknown>): Promise<Rendered> {
+    const r = await this.prisma.serviceRequest.findUniqueOrThrow({
+      where: { id: String(payload.serviceRequestId) },
+    });
+    const text = `${r.requestNumber}: ${String(payload.reason ?? 'needs attention')}.`;
+    const link =
+      payload.audience === 'partner'
+        ? `/partner/requests/${r.id}`
+        : `/admin/service-requests/${r.id}`;
+    return {
+      inApp: { title: `Request ${r.requestNumber}`, body: text, link },
+      email: { subject: `[Servora] ${r.requestNumber} needs attention`, text },
+    };
+  }
+
+  private async assignmentOffered(payload: Record<string, unknown>): Promise<Rendered> {
+    const r = await this.prisma.serviceRequest.findUniqueOrThrow({
+      where: { id: String(payload.serviceRequestId) },
+    });
+    const title = SERVICE_REQUEST_TYPE_INFO[r.type as ServiceRequestType].title;
+    const text = `A new ${title.toLowerCase()} request (${r.requestNumber}) has been offered to you. Sign in to the partner portal to accept or decline it.`;
+    return {
+      inApp: { title: 'New assignment', body: text, link: `/partner/requests/${r.id}` },
+      email: { subject: `New assignment — ${r.requestNumber}`, text },
     };
   }
 }

@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { isStaffRole } from '@servora/shared';
+import { isStaffRole, requiresMfa } from '@servora/shared';
 import { RequestContext } from '../../common/context/request-context.js';
 import { safeEqual } from '../../common/crypto/tokens.js';
 import { AppError } from '../../common/errors/app-error.js';
@@ -103,13 +103,13 @@ export class AuthenticationGuard implements CanActivate {
       );
     }
     if (
-      principal.isStaff &&
+      roles.some(requiresMfa) &&
       !principal.mfaVerified &&
       !this.reflector.getAllAndOverride<boolean>(ALLOW_MFA_PENDING, targets)
     ) {
       throw new AppError(
         'MFA_REQUIRED',
-        'Two-factor authentication is required for staff accounts.',
+        'Two-factor authentication is required for staff and partner accounts.',
         HttpStatus.FORBIDDEN,
       );
     }

@@ -11,6 +11,7 @@ import {
   registerSchema,
   resendOtpSchema,
   totpCodeSchema,
+  requiresMfa,
   verifyPhoneSchema,
 } from '@servora/shared';
 import type { Request, Response } from 'express';
@@ -238,6 +239,7 @@ export class AuthController {
       where: { id: principal.userId },
       include: { customerProfile: true },
     });
+    const mfaRequired = principal.roles.some(requiresMfa);
     return {
       id: user.id,
       phone: user.phone,
@@ -250,8 +252,8 @@ export class AuthController {
       mfaEnabled: Boolean(user.totpEnabledAt),
       pending: {
         passwordChange: principal.mustChangePassword,
-        mfaSetup: principal.isStaff && !user.totpEnabledAt,
-        mfaVerification: principal.isStaff && !principal.mfaVerified && Boolean(user.totpEnabledAt),
+        mfaSetup: mfaRequired && !user.totpEnabledAt,
+        mfaVerification: mfaRequired && !principal.mfaVerified && Boolean(user.totpEnabledAt),
       },
     };
   }

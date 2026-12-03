@@ -106,6 +106,26 @@ export const envSchema = z
     SMTP_URL: z.string().startsWith('smtp').optional(),
     EMAIL_FROM: z.string().min(3).default('Servora <no-reply@servora.ng>'),
 
+    // ── Documents: storage and malware scanning (local/mock = development/test only) ──
+    STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
+    STORAGE_LOCAL_DIR: z.string().min(1).default('./var/storage'),
+    /** Base URL for local-storage links (default API_PUBLIC_URL; the web origin when proxied). */
+    STORAGE_PUBLIC_URL: z.url().optional(),
+    S3_BUCKET: z.string().min(3).optional(),
+    S3_REGION: z.string().min(2).optional(),
+    /** For S3-compatible stores (R2, MinIO, Spaces). Default: AWS S3 in S3_REGION. */
+    S3_ENDPOINT: z.url().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_FORCE_PATH_STYLE: bool.default(false),
+    S3_SSE: z.enum(['AES256', 'aws:kms']).optional(),
+    S3_KMS_KEY_ID: z.string().optional(),
+    SCANNER_PROVIDER: z.enum(['mock', 'clamav']).default('mock'),
+    CLAMAV_HOST: z.string().min(1).default('localhost'),
+    CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
+    UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
+    DOWNLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+
     // ── Background jobs ──
     OUTBOX_POLL_MS: z.coerce.number().int().min(20).max(60_000).default(1000),
     /** Delays between provider requery attempts for an unresolved transaction. */
@@ -168,6 +188,33 @@ export const envSchema = z
         path: ['WHATSAPP_ACCESS_TOKEN'],
         message: 'WhatsApp phone number id, access token, app secret and verify token are required',
       });
+    }
+    if (env.STORAGE_PROVIDER === 'local') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORAGE_PROVIDER'],
+        message: `local storage is not allowed when APP_ENV=${env.APP_ENV}`,
+      });
+    }
+    if (env.SCANNER_PROVIDER === 'mock') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SCANNER_PROVIDER'],
+        message: `mock adapters are not allowed when APP_ENV=${env.APP_ENV}`,
+      });
+    }
+    if (
+      env.STORAGE_PROVIDER === 's3' &&
+      (!env.S3_BUCKET || !env.S3_REGION || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_BUCKET'],
+        message: 'S3 bucket, region, access key id and secret access key are required',
+      });
+    }
+    if (env.S3_SSE === 'aws:kms' && !env.S3_KMS_KEY_ID) {
+      ctx.addIssue({ code: 'custom', path: ['S3_KMS_KEY_ID'], message: 'required for aws:kms' });
     }
     if (env.EMAIL_PROVIDER === 'smtp' && !env.SMTP_URL) {
       ctx.addIssue({ code: 'custom', path: ['SMTP_URL'], message: 'SMTP_URL is required' });
