@@ -9,7 +9,9 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ORDER_STATUSES, PERMISSIONS } from '@servora/shared';
 import { z } from 'zod';
@@ -28,6 +30,7 @@ import { ApiZodBody, ApiZodQuery, ZodPipe } from '../../common/validation/zod.js
 import { AuditService } from '../audit/audit.service.js';
 import { FulfilmentService } from './fulfilment.service.js';
 import { OrdersService, toOrderDto } from './orders.service.js';
+import { ReceiptService } from './receipt.service.js';
 
 const amount = z
   .string()
@@ -56,7 +59,10 @@ const resolveSchema = z.strictObject({
 @ApiTags('orders')
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly receipts: ReceiptService,
+  ) {}
 
   @Post('quote')
   @HttpCode(HttpStatus.OK)
@@ -101,6 +107,22 @@ export class OrdersController {
   @Get(':id')
   get(@CurrentUser() user: Principal, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.orders.get(user.userId, id);
+  }
+
+  @Get(':id/receipt.pdf')
+  @ApiOperation({ summary: 'PDF receipt of a paid order (owner only)' })
+  async receipt(
+    @CurrentUser() user: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ) {
+    const { filename, body } = await this.receipts.pdf(user.userId, id);
+    res
+      .status(200)
+      .setHeader('Content-Type', 'application/pdf')
+      .setHeader('Content-Disposition', `attachment; filename="${filename}"`)
+      .setHeader('Cache-Control', 'private, no-store')
+      .send(body);
   }
 
   @Get(':id/token')

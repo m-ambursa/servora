@@ -1,3 +1,4 @@
+import { ReceiptService } from './receipt.service.js';
 import { Global, Module } from '@nestjs/common';
 import { WalletsModule } from '../wallets/wallets.module.js';
 import { FulfilmentRegistry } from './fulfilment.registry.js';
@@ -10,7 +11,13 @@ import { OrdersService } from './orders.service.js';
 @Module({
   imports: [WalletsModule],
   controllers: [OrdersController, AdminOrdersController],
-  providers: [FulfilmentRegistry, OrderStateMachine, OrdersService, FulfilmentService],
+  providers: [
+    FulfilmentRegistry,
+    OrderStateMachine,
+    OrdersService,
+    FulfilmentService,
+    ReceiptService,
+  ],
   exports: [FulfilmentRegistry, OrderStateMachine, OrdersService, FulfilmentService],
 })
 export class OrdersModule {}

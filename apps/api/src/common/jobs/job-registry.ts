@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common';
 
-export const QUEUE_NAMES = ['payments', 'fulfilment', 'requery', 'refunds', 'maintenance'] as const;
+export const QUEUE_NAMES = [
+  'payments',
+  'fulfilment',
+  'requery',
+  'refunds',
+  'maintenance',
+  'notifications',
+  'whatsapp',
+] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 export const DEAD_LETTER_QUEUE = 'dead-letter';
 

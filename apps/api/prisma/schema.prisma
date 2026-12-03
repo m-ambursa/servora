@@ -183,6 +183,10 @@ model CustomerProfile {
   consentVersion    String?   @map("consent_version") @db.VarChar(32)
   consentAcceptedAt DateTime? @map("consent_accepted_at") @db.Timestamptz
   marketingOptIn    Boolean   @default(false) @map("marketing_opt_in")
+  /// Transactional notification channels (in-app is always on).
+  notifyWhatsapp    Boolean   @default(true) @map("notify_whatsapp")
+  notifySms         Boolean   @default(true) @map("notify_sms")
+  notifyEmail       Boolean   @default(true) @map("notify_email")
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 

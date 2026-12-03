@@ -85,6 +85,27 @@ export const envSchema = z
     /** Customer verification (meter / smartcard) is reused for this long when placing the order. */
     CUSTOMER_VERIFICATION_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(1800),
 
+    // ── WhatsApp Cloud API (mock = development/test only) ──
+    WHATSAPP_PROVIDER: z.enum(['mock', 'meta']).default('mock'),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+    WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+    /** Meta app secret: signs webhook deliveries (X-Hub-Signature-256). */
+    WHATSAPP_APP_SECRET: z.string().optional(),
+    /** Echoed by Meta when the webhook URL is registered. */
+    WHATSAPP_VERIFY_TOKEN: z.string().optional(),
+    WHATSAPP_GRAPH_URL: z.url().default('https://graph.facebook.com/v21.0'),
+    WHATSAPP_TEMPLATE_LANGUAGE: z.string().min(2).default('en'),
+    /** A chat with no reply for this long starts again from the menu. */
+    WHATSAPP_SESSION_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
+    /** Single-use web links for paying an order from the wallet (ADR-0009). */
+    WALLET_LINK_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
+
+    // ── Email (mock = development/test only) ──
+    EMAIL_PROVIDER: z.enum(['mock', 'smtp']).default('mock'),
+    /** smtps://user:pass@host:465 or smtp://user:pass@host:587 */
+    SMTP_URL: z.string().startsWith('smtp').optional(),
+    EMAIL_FROM: z.string().min(3).default('Servora <no-reply@servora.ng>'),
+
     // ── Background jobs ──
     OUTBOX_POLL_MS: z.coerce.number().int().min(20).max(60_000).default(1000),
     /** Delays between provider requery attempts for an unresolved transaction. */
@@ -125,6 +146,31 @@ export const envSchema = z
         path: ['COOKIE_SECURE'],
         message: 'must be true outside development/test',
       });
+    }
+    for (const key of ['WHATSAPP_PROVIDER', 'EMAIL_PROVIDER'] as const) {
+      if ((MOCK_ADAPTER_VALUES as readonly string[]).includes(env[key])) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `mock adapters are not allowed when APP_ENV=${env.APP_ENV}`,
+        });
+      }
+    }
+    if (
+      env.WHATSAPP_PROVIDER === 'meta' &&
+      (!env.WHATSAPP_PHONE_NUMBER_ID ||
+        !env.WHATSAPP_ACCESS_TOKEN ||
+        !env.WHATSAPP_APP_SECRET ||
+        !env.WHATSAPP_VERIFY_TOKEN)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WHATSAPP_ACCESS_TOKEN'],
+        message: 'WhatsApp phone number id, access token, app secret and verify token are required',
+      });
+    }
+    if (env.EMAIL_PROVIDER === 'smtp' && !env.SMTP_URL) {
+      ctx.addIssue({ code: 'custom', path: ['SMTP_URL'], message: 'SMTP_URL is required' });
     }
     if (env.VTU_MOCK_ENABLED) {
       ctx.addIssue({

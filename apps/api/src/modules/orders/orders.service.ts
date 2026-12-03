@@ -212,6 +212,14 @@ export class OrdersService {
       dedupeKey: `order.paid:${order.id}`,
       payload: { orderId: order.id },
     });
+    // Card/transfer payments complete away from our pages: tell the customer we have the money.
+    if (payment.gateway !== 'WALLET') {
+      await this.outbox.add(tx, {
+        topic: 'order.payment_received',
+        dedupeKey: `order.payment_received:${order.id}`,
+        payload: { orderId: order.id },
+      });
+    }
   }
 
   async payWithWallet(user: Principal, orderId: string, pin: string) {

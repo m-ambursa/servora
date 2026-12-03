@@ -9,6 +9,17 @@ const valid = {
   HMAC_KEY: randomBytes(32).toString('base64'),
 };
 
+/** Real messaging adapters, required outside development/test. */
+const PROD_CHANNELS = {
+  WHATSAPP_PROVIDER: 'meta',
+  WHATSAPP_PHONE_NUMBER_ID: '1234567890',
+  WHATSAPP_ACCESS_TOKEN: 'EAAG-token',
+  WHATSAPP_APP_SECRET: 'app-secret',
+  WHATSAPP_VERIFY_TOKEN: 'verify-token',
+  EMAIL_PROVIDER: 'smtp',
+  SMTP_URL: 'smtps://user:pass@smtp.example.com:465',
+};
+
 const issues = (env: Record<string, string>) => {
   try {
     parseEnv(env);
@@ -42,6 +53,12 @@ describe('environment validation', () => {
       );
     }
     expect(issues({ ...valid, VTU_MOCK_ENABLED: 'true' })).toEqual([]);
+    const staging = issues({ ...valid, APP_ENV: 'staging' });
+    expect(staging).toContainEqual(expect.stringMatching(/^WHATSAPP_PROVIDER: mock adapters/));
+    expect(staging).toContainEqual(expect.stringMatching(/^EMAIL_PROVIDER: mock adapters/));
+    expect(
+      issues({ ...valid, APP_ENV: 'staging', ...PROD_CHANNELS, WHATSAPP_APP_SECRET: '' }),
+    ).toContainEqual(expect.stringMatching(/^WHATSAPP_ACCESS_TOKEN/));
   });
 
   it('rejects the VTpass sandbox URL in production once a key is configured', () => {
@@ -49,6 +66,7 @@ describe('environment validation', () => {
       ...valid,
       APP_ENV: 'production',
       SMS_PROVIDER: 'termii',
+      ...PROD_CHANNELS,
       TERMII_API_KEY: 'k',
       TERMII_SENDER_ID: 'Servora',
     };
@@ -66,6 +84,7 @@ describe('environment validation', () => {
       ...valid,
       APP_ENV: 'production',
       SMS_PROVIDER: 'termii',
+      ...PROD_CHANNELS,
       COOKIE_SECURE: 'false',
     });
     expect(found).toContainEqual(expect.stringMatching(/^TERMII_API_KEY/));
@@ -75,6 +94,7 @@ describe('environment validation', () => {
         ...valid,
         APP_ENV: 'production',
         SMS_PROVIDER: 'termii',
+        ...PROD_CHANNELS,
         TERMII_API_KEY: 'k',
         TERMII_SENDER_ID: 'Servora',
       }),
@@ -86,6 +106,7 @@ describe('environment validation', () => {
       ...valid,
       APP_ENV: 'production',
       SMS_PROVIDER: 'termii',
+      ...PROD_CHANNELS,
       TERMII_API_KEY: 'k',
       TERMII_SENDER_ID: 'Servora',
     };
@@ -123,6 +144,7 @@ describe('environment validation', () => {
       ...valid,
       APP_ENV: 'production',
       SMS_PROVIDER: 'termii',
+      ...PROD_CHANNELS,
       TERMII_API_KEY: 'k',
       TERMII_SENDER_ID: 's',
       JWT_ACCESS_SECRET: 'change-me-change-me-change-me-change-me',

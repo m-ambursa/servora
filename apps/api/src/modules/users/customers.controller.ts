@@ -13,6 +13,9 @@ const updateProfileSchema = z
     firstName: z.string().trim().min(1).max(80).optional(),
     lastName: z.string().trim().min(1).max(80).optional(),
     marketingOptIn: z.boolean().optional(),
+    notifyWhatsapp: z.boolean().optional(),
+    notifySms: z.boolean().optional(),
+    notifyEmail: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Provide at least one field to update');
 
@@ -31,7 +34,7 @@ export class CustomersController {
   }
 
   @Patch('me')
-  @ApiOperation({ summary: 'Update profile (name, marketing preference)' })
+  @ApiOperation({ summary: 'Update profile (name, marketing and notification preferences)' })
   @ApiZodBody(updateProfileSchema)
   async update(
     @CurrentUser() principal: Principal,
@@ -52,6 +55,9 @@ export class CustomersController {
             firstName: profile.firstName,
             lastName: profile.lastName,
             marketingOptIn: profile.marketingOptIn,
+            notifyWhatsapp: profile.notifyWhatsapp,
+            notifySms: profile.notifySms,
+            notifyEmail: profile.notifyEmail,
           },
           after: body,
         },
@@ -77,6 +83,7 @@ export class CustomersController {
       email: user.email,
       phoneVerified: Boolean(user.phoneVerifiedAt),
       marketingOptIn: p.marketingOptIn,
+      notifications: { whatsapp: p.notifyWhatsapp, sms: p.notifySms, email: p.notifyEmail },
       createdAt: p.createdAt.toISOString(),
     };
   }

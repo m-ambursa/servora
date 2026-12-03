@@ -160,6 +160,17 @@ export class AuthController {
     }
   }
 
+  /**
+   * The CSRF token for the current cookie session, so a same-origin web app can recover it after a
+   * reload. Cross-origin pages cannot read the response (no CORS for credentials from other origins).
+   */
+  @Public()
+  @Get('csrf')
+  @ApiOperation({ summary: 'CSRF token for the current cookie session' })
+  csrf(@Req() req: Request) {
+    return { csrfToken: this.cookies.read(req, this.cookies.csrfName) ?? null };
+  }
+
   @Post('logout')
   @AllowMfaPending()
   @AllowPasswordChangePending()

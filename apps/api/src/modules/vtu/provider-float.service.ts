@@ -14,6 +14,7 @@ import {
 import { ApprovalService } from '../approvals/approval.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ACCOUNTS, LedgerService } from '../ledger/ledger.service.js';
+import { NotificationService } from '../notifications/notification.service.js';
 
 /**
  * Prepaid float held with VTU providers.
@@ -39,6 +40,7 @@ export class ProviderFloatService implements OnModuleInit {
     private readonly ledger: LedgerService,
     private readonly audit: AuditService,
     private readonly config: AppConfig,
+    private readonly notifications: NotificationService,
     @Inject(VTU_PROVIDERS) private readonly adapters: VtuProviderAdapter[],
   ) {}
 
@@ -140,7 +142,7 @@ export class ProviderFloatService implements OnModuleInit {
     return out;
   }
 
-  /** Phase 4 adds staff notifications; for now the alert is a warning log plus an audit entry. */
+  /** Alerts staff who manage providers (in-app + email), logs a warning and audits it. */
   private async onLowBalance(p: {
     providerId: string;
     source: string;
@@ -156,6 +158,12 @@ export class ProviderFloatService implements OnModuleInit {
         thresholdKobo: provider.lowBalanceThresholdKobo?.toString() ?? null,
       },
       'PROVIDER FLOAT LOW — top up required',
+    );
+    await this.notifications.notifyStaff(
+      PERMISSIONS.PROVIDERS_MANAGE,
+      'provider.low_balance',
+      { providerId: provider.id, ...(p.balanceKobo ? { balanceKobo: p.balanceKobo } : {}) },
+      `provider.low_balance:${provider.id}:${Math.floor(Date.now() / LOW_BALANCE_ALERT_WINDOW_MS)}`,
     );
     await this.audit.recordSafely({
       action: 'provider.low_balance',
