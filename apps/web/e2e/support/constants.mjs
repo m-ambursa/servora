@@ -22,6 +22,26 @@ CUSTOMERS.business = {
   firstName: 'Dayo',
 };
 
+/** Phase 6: an agent applicant and a business owner with a buyer (PINs set, no balances). */
+CUSTOMERS.agent = {
+  phone: '+2348031111105',
+  password: 'E2e-agent-Passw0rd',
+  firstName: 'Emeka',
+  pin: '2580',
+};
+CUSTOMERS.owner = {
+  phone: '+2348031111106',
+  password: 'E2e-owner-Passw0rd',
+  firstName: 'Funke',
+  pin: '2580',
+};
+CUSTOMERS.member = {
+  phone: '+2348031111107',
+  password: 'E2e-member-Passw0rd',
+  firstName: 'Gbenga',
+  pin: '2580',
+};
+
 /**
  * Staff and partner accounts with authenticator (TOTP) secrets, so tests can sign in through MFA.
  * Test-only values for a throwaway database.
@@ -32,6 +52,19 @@ export const STAFF = {
     password: 'E2e-manager-Passw0rd',
     totpSecret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',
     role: 'SERVICE_MANAGER',
+  },
+  admin: {
+    email: 'admin@e2e.servora.test',
+    password: 'E2e-admin-Passw0rd',
+    totpSecret: 'MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK',
+    role: 'SUPER_ADMIN',
+  },
+  // A second admin, so the two commercial tests never reuse a TOTP code (replay is refused).
+  bizAdmin: {
+    email: 'bizadmin@e2e.servora.test',
+    password: 'E2e-admin-Passw0rd',
+    totpSecret: 'ONSWG4TFOQYTEMZUONSWG4TFOQYTEMZU',
+    role: 'SUPER_ADMIN',
   },
   partner: {
     email: 'agent@e2e.servora.test',

@@ -126,6 +126,8 @@ export interface PaymentStatus {
   expectedKobo: string;
   paidKobo: string | null;
   order: { id: string; status: OrderStatus; orderNumber: string } | null;
+  /** Set when the payment funded a business wallet. */
+  organizationId?: string | null;
 }
 
 export interface Notification {

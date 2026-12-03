@@ -21,7 +21,102 @@ import {
 import { StatusBadge, beneficiaryOf } from '@/components/order-bits';
 import { ApiError, api, errorMessage, newIdempotencyKey } from '@/lib/api';
 import { STATUS_TEXT, TERMINAL, dateTime, naira } from '@/lib/format';
+import { useOrganizations } from '@/lib/commercial';
 import type { OrderDetail, PaymentInit, WalletSummary } from '@/lib/types';
+
+/** Members who may buy can pay from an active business wallet with their own PIN. */
+function BusinessPay({ order, hasPin }: { order: OrderDetail; hasPin: boolean }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const orgs = useOrganizations();
+  const usable = (orgs.data ?? []).filter((o) => o.status === 'ACTIVE' && o.role !== 'VIEWER');
+  const [orgId, setOrgId] = useState('');
+  const [pin, setPin] = useState('');
+  const key = useRef(newIdempotencyKey());
+  const chosen = usable.find((o) => o.id === orgId) ?? usable[0];
+  const pay = useMutation({
+    mutationFn: () =>
+      api(`/organizations/${chosen!.id}/orders/${order.id}/pay`, {
+        method: 'POST',
+        body: { pin },
+        idempotencyKey: key.current,
+      }),
+    onSuccess: async () => {
+      toast(`Paid from ${chosen!.name}. Delivering now…`, 'success');
+      await qc.invalidateQueries({ queryKey: ['order', order.id] });
+    },
+    onError: () => {
+      key.current = newIdempotencyKey();
+    },
+  });
+  if (!chosen) return null;
+  return (
+    <form
+      className="grid gap-3 rounded-control border border-border p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        pay.mutate();
+      }}
+    >
+      <p className="font-medium">Pay from a business account</p>
+      {usable.length > 1 ? (
+        <Field label="Business">
+          {(p) => (
+            <select
+              {...p}
+              className="h-11 rounded-control border border-border bg-surface px-3"
+              value={chosen.id}
+              onChange={(e) => setOrgId(e.target.value)}
+            >
+              {usable.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      ) : null}
+      {!hasPin ? (
+        <p className="text-sm text-muted-foreground">
+          <Link
+            href="/wallet"
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Set your transaction PIN
+          </Link>{' '}
+          to pay from {chosen.name}.
+        </p>
+      ) : (
+        <>
+          <Field label="Your PIN" error={pay.isError ? errorMessage(pay.error) : undefined}>
+            {(p) => (
+              <Input
+                {...p}
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={4}
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+                className="max-w-40 tracking-[0.5em]"
+              />
+            )}
+          </Field>
+          <Button
+            type="submit"
+            variant="soft"
+            loading={pay.isPending}
+            disabled={pin.length !== 4}
+            className="justify-self-start"
+          >
+            Pay from {chosen.name}
+          </Button>
+        </>
+      )}
+    </form>
+  );
+}
 
 function PayPanel({ order }: { order: OrderDetail }) {
   const qc = useQueryClient();
@@ -146,6 +241,7 @@ function PayPanel({ order }: { order: OrderDetail }) {
             )}
           </form>
         ) : null}
+        <BusinessPay order={order} hasPin={Boolean(w?.hasPin)} />
         <Button
           variant="ghost"
           onClick={() => cancel.mutate()}

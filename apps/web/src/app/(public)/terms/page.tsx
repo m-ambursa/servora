@@ -28,6 +28,24 @@ export default function TermsPage() {
         Keep your password and wallet PIN private. Servora staff will never ask for your PIN,
         password or card details — on WhatsApp or anywhere else.
       </p>
+      <h2 id="agents">Agents</h2>
+      <p>
+        Approved agents buy at agent prices from their agent wallet and earn commission on delivered
+        sales and on purchases by people who sign up with their referral link. Commission is held
+        for a short period before it is paid into the agent wallet. If a sale is reversed or
+        refunded, its commission is reversed too; any amount already paid out is taken back from the
+        wallet or from later commissions. Agents must not charge customers more than the price shown
+        plus their own clearly stated service fee, and must not use referral links to refer
+        themselves.
+      </p>
+      <h2 id="business">Business accounts</h2>
+      <p>
+        A business account is opened by an owner on behalf of a registered business and is verified
+        by Servora before its wallet can be used. Owners and admins decide who may buy from the
+        shared wallet and set monthly limits; every purchase records the member who made it. Opening
+        a dedicated transfer account requires a BVN or NIN, which is passed to our licensed payment
+        partner for the bank&apos;s checks and is not stored by Servora.
+      </p>
     </article>
   );
 }

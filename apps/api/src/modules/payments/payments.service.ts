@@ -255,8 +255,7 @@ export class PaymentsService implements OnModuleInit {
       where: { reference },
       include: { order: true, wallet: true },
     });
-    const ownerId = payment?.order?.userId ?? payment?.wallet?.userId;
-    if (!payment || ownerId !== user.userId)
+    if (!payment || !(await this.mayCheck(user.userId, payment)))
       throw AppError.notFound('PAYMENT_NOT_FOUND', 'Payment not found');
     await this.verify(reference).catch((err: unknown) => {
       if (err instanceof AppError) throw err;
@@ -269,10 +268,35 @@ export class PaymentsService implements OnModuleInit {
     return this.status(reference);
   }
 
+  /**
+   * Who may confirm a payment after the redirect: the order's customer, the wallet's owner, or for
+   * an organisation wallet a member allowed to fund it.
+   */
+  private async mayCheck(
+    userId: string,
+    p: {
+      order: { userId: string } | null;
+      wallet: { userId: string | null; organizationId: string | null } | null;
+    },
+  ): Promise<boolean> {
+    if (p.order) return p.order.userId === userId;
+    if (p.wallet?.userId) return p.wallet.userId === userId;
+    if (p.wallet?.organizationId) {
+      const m = await this.prisma.organizationMember.findUnique({
+        where: { organizationId_userId: { organizationId: p.wallet.organizationId, userId } },
+      });
+      return m?.role === 'OWNER' || m?.role === 'ADMIN';
+    }
+    return false;
+  }
+
   async status(reference: string) {
     const p = await this.prisma.paymentRecord.findUniqueOrThrow({
       where: { reference },
-      include: { order: { select: { id: true, status: true, orderNumber: true } } },
+      include: {
+        order: { select: { id: true, status: true, orderNumber: true } },
+        wallet: { select: { organizationId: true } },
+      },
     });
     return {
       reference: p.reference,
@@ -282,6 +306,8 @@ export class PaymentsService implements OnModuleInit {
       expectedKobo: p.expectedKobo.toString(),
       paidKobo: p.paidKobo?.toString() ?? null,
       order: p.order,
+      /** Set when this funded a business wallet (the page returns there). */
+      organizationId: p.wallet?.organizationId ?? null,
     };
   }
 

@@ -58,8 +58,8 @@ for (const c of Object.values(CUSTOMERS)) {
       customerProfile: { create: { firstName: c.firstName, lastName: 'Tester' } },
     },
   });
+  if (c.pin) await app.get(WalletService).setPin(user.id, c.pin, c.password);
   if (c.walletKobo) {
-    await app.get(WalletService).setPin(user.id, c.pin, c.password);
     await prisma.$transaction(async (tx) => {
       const w = await app.get(WalletService).getOrCreate(tx, user.id, 'CUSTOMER');
       await app.get(LedgerService).post(tx, {
@@ -78,6 +78,36 @@ for (const c of Object.values(CUSTOMERS)) {
     });
   }
 }
+// Phase 6: agent prices (2% below customer prices) and commission rules on airtime.
+await prisma.servicePricing.createMany({
+  data: products.map((p) => ({
+    productId: p.id,
+    audience: 'AGENT',
+    mode: 'DISCOUNT_BPS',
+    bps: 200,
+    effectiveFrom: new Date(Date.now() - 60_000),
+  })),
+});
+const airtime = await prisma.service.findUniqueOrThrow({ where: { code: 'AIRTIME' } });
+await prisma.commissionRule.createMany({
+  data: [
+    {
+      serviceId: airtime.id,
+      kind: 'SALE',
+      name: 'Airtime sales',
+      bps: 100,
+      effectiveFrom: new Date(Date.now() - 60_000),
+    },
+    {
+      serviceId: airtime.id,
+      kind: 'REFERRAL',
+      name: 'Airtime referrals',
+      flatKobo: 500n,
+      effectiveFrom: new Date(Date.now() - 60_000),
+    },
+  ],
+});
+
 // Assisted (business) services: open them and give every option a fixed customer price.
 await prisma.service.updateMany({ where: { kind: 'ASSISTED' }, data: { isActive: true } });
 const assisted = await prisma.serviceProduct.findMany({

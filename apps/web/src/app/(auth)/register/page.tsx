@@ -3,8 +3,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { otpCodeSchema, registerSchema } from '@servora/shared';
@@ -14,6 +14,7 @@ import { phoneDisplay } from '@/lib/format';
 
 const formSchema = registerSchema.extend({
   email: z.union([z.literal(''), registerSchema.shape.email.unwrap()]).optional(),
+  referralCode: z.union([z.literal(''), registerSchema.shape.referralCode.unwrap()]).optional(),
 });
 type In = z.input<typeof formSchema>;
 type Out = z.output<typeof formSchema>;
@@ -89,21 +90,37 @@ function VerifyStep({ phone }: { phone: string }) {
   );
 }
 
-export default function RegisterPage() {
+function RegisterForm() {
+  // An agent's referral link: /register?ref=CODE
+  const ref = (useSearchParams().get('ref') ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 16);
   const [phone, setPhone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const form = useForm<In, unknown, Out>({
     resolver: zodResolver(formSchema),
-    defaultValues: { firstName: '', lastName: '', phone: '', email: '', password: '' },
+    defaultValues: {
+      firstName: '',
+      lastName: '',
+      phone: '',
+      email: '',
+      password: '',
+      referralCode: ref,
+    },
   });
   const e = form.formState.errors;
 
-  const onSubmit = form.handleSubmit(async ({ email, ...values }) => {
+  const onSubmit = form.handleSubmit(async ({ email, referralCode, ...values }) => {
     setError(null);
     try {
       await api('/auth/register', {
         method: 'POST',
-        body: { ...values, ...(email ? { email } : {}) },
+        body: {
+          ...values,
+          ...(email ? { email } : {}),
+          ...(referralCode ? { referralCode } : {}),
+        },
       });
       setPhone(values.phone);
     } catch (err) {
@@ -114,6 +131,7 @@ export default function RegisterPage() {
           'phone',
           'email',
           'password',
+          'referralCode',
         ])
       )
         setError(errorMessage(err));
@@ -158,6 +176,20 @@ export default function RegisterPage() {
               type="password"
               autoComplete="new-password"
               {...form.register('password')}
+            />
+          )}
+        </Field>
+        <Field
+          label="Referral code (optional)"
+          hint={ref ? 'From the agent who invited you.' : 'If an agent invited you.'}
+          error={e.referralCode?.message}
+        >
+          {(p) => (
+            <Input
+              {...p}
+              autoCapitalize="characters"
+              autoComplete="off"
+              {...form.register('referralCode')}
             />
           )}
         </Field>
@@ -207,5 +239,13 @@ export default function RegisterPage() {
         </Link>
       </p>
     </Card>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense>
+      <RegisterForm />
+    </Suspense>
   );
 }

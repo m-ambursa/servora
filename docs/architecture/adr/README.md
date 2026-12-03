@@ -18,5 +18,6 @@
 | [0014](0014-customer-channels.md) | Customer channels: WhatsApp intake and state machine, signed wallet links, notifications, same-origin web app, in-repo design system | Accepted |
 | [0015](0015-assisted-services-and-documents.md) | Assisted services: request workflow, licensed partners, encrypted sensitive fields, quarantined and scanned document uploads | Accepted |
 | [0016](0016-vmonie-provider.md) | VMonie as a bills/VTU provider: idempotency-key requests, by-key requery, signed webhooks as requery triggers | Accepted |
+| [0017](0017-agents-commissions-business-accounts.md) | Agents, referrals, commissions (hold, credit, clawback), reserved-account funding and business accounts | Accepted |
 
 Template: Context → Decision → Consequences.

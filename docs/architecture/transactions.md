@@ -171,11 +171,33 @@ Implemented keys (Phase 2): `order:{id}:paid`, `order:{id}:settle`, `payment:{id
 
 ## 7. Commissions and agent pricing
 
-Two mechanisms, configurable per product/agent tier via `commission_rules`:
-1. **Discounted price at point of sale** (default): agent tier price in `service_pricing`; the margin difference is not a commission entry.
-2. **Post-sale commission**: flat or percentage (basis points), optional cap, credited after the order reaches `SUCCESS`; referral commissions for the referring agent.
+Two mechanisms (ADR-0017):
+1. **Discounted price at point of sale**: agent prices are `service_pricing` rows with
+   `audience = AGENT` (optionally per tier). The difference is lower margin, not a commission entry.
+2. **Post-sale commission** from `commission_rules`: `flat + floor(base × bps / 10 000)`, optional
+   cap, most specific rule wins (product + tier > product > tier > service), rule as it stood when
+   the order was created. SALE for the selling agent; REFERRAL for the referring agent.
 
-`agent_commissions` stores rule id, rule snapshot, base amount, computed amount and ledger transaction id, so every figure is reproducible.
+| Step | Trigger | Ledger |
+|---|---|---|
+| Accrue (PENDING) | `commission.accrue` written by the settlement transaction | none |
+| Credit (CREDITED) | `commission.release` when `available_at` passes (`commissions.hold_hours`) | DEBIT `EXPENSE:AGENT_COMMISSION`; CREDIT `ASSET:AGENT_RECEIVABLE:{agent}` up to what is owed; CREDIT agent wallet with the rest |
+| Reverse a PENDING one | order reversed, or staff | none |
+| Reverse a CREDITED one (clawback) | order reversed, or staff | CREDIT expense; DEBIT agent wallet up to its balance; DEBIT the receivable for the shortfall |
+
+`agent_commissions` stores the rule id and snapshot, base, amount, the credit and reversal ledger
+transactions, so every figure is reproducible. Idempotency keys: `commission:{id}:credit`,
+`commission:{id}:reverse`.
+
+**Delivered order reversed by the provider** (`POST /admin/orders/:id/reverse-delivery`): posts the
+mirror of `order:{id}:settle` as `order:{id}:unsettle` (escrow holds the money again), reverses the
+commissions, then `SUCCESS → REQUIRES_REVIEW → FAILED` with a full escrow refund.
+
+**Business wallets**: ORGANIZATION wallets are ledger liabilities like any wallet. A member's
+purchase posts DEBIT organisation wallet → CREDIT `ORDER_ESCROW`; refunds return to the paying
+wallet. **Reserved-account transfers** are verified with Monnify, recorded as `WALLET_FUNDING`
+payments keyed on the transfer reference, and credited like card funding
+(DEBIT `ASSET:PSP_CLEARING:MONNIFY` → CREDIT wallet).
 
 ## 8. Background jobs
 
@@ -196,6 +218,9 @@ The transactional outbox (`outbox_events`) is written in the same database trans
 | `catalogue.sync` | `maintenance` | repeatable every `CATALOGUE_SYNC_HOURS`, also `POST /admin/providers/catalogue-sync` | — |
 | `provider.balance_check` | `maintenance` | repeatable every `PROVIDER_BALANCE_CHECK_SECONDS`, also `POST /admin/providers/balance-check` | — |
 | `provider.low_balance` | `maintenance` | warning log and audit entry (staff notifications in Phase 4) | dead-letter |
+| `commission.accrue` | `maintenance` | default (idempotent: one row per order, agent and kind) | dead-letter |
+| `commission.release` | `maintenance` | repeatable every 10 min, 2 attempts; each commission in its own transaction | — |
+| `payment.reserved_transfer` (from Monnify webhooks) | `payments` | 8, exp from 10s | dead-letter (the transfer stays at Monnify; replaying the job is safe) |
 | `order.completed`, `order.failed`, `refund.completed` | — | consumed by notifications in Phase 4 (marked as having no handler until then) | — |
 
 **What the sweeper does**:

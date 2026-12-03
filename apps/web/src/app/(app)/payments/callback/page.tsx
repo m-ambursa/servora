@@ -65,7 +65,11 @@ function Callback() {
     );
 
   const p = q.data!;
-  const target = p.order ? `/orders/${p.order.id}` : '/wallet';
+  const target = p.order
+    ? `/orders/${p.order.id}`
+    : p.organizationId
+      ? `/business/${p.organizationId}`
+      : '/wallet';
   if (p.status === 'SUCCESS')
     return (
       <EmptyState
@@ -74,7 +78,7 @@ function Callback() {
         description={`${naira(p.paidKobo ?? p.expectedKobo)} received.${p.order ? ' We’re processing your order now.' : ' Your wallet has been funded.'}`}
         action={
           <Link href={target} className={buttonVariants()}>
-            {p.order ? 'View order' : 'View wallet'}
+            {p.order ? 'View order' : p.organizationId ? 'View business wallet' : 'View wallet'}
           </Link>
         }
       />

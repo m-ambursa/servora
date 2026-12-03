@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LedgerService } from '../src/modules/ledger/ledger.service.js';
 import { WalletService } from '../src/modules/wallets/wallet.service.js';
 import { jobs, idemKey, placeOrder, setSetting, setupAirtime } from './support/commerce.js';
+import { FakePaystack } from './support/fake-paystack.js';
 import {
   PASSWORD,
   type TestContext,
@@ -12,6 +13,7 @@ import {
 } from './support/test-app.js';
 
 let ctx: TestContext;
+let paystack: FakePaystack;
 let fx: Awaited<ReturnType<typeof setupAirtime>>;
 let staff: Awaited<ReturnType<typeof createStaff>>;
 type Customer = Awaited<ReturnType<typeof createCustomer>>;
@@ -22,7 +24,12 @@ const auth = (c: { accessToken: string; ip: string }) => ({
 let rcSeq = Math.floor(Math.random() * 1_000_000);
 
 beforeAll(async () => {
-  ctx = await createTestContext();
+  paystack = new FakePaystack();
+  await paystack.start();
+  ctx = await createTestContext({
+    PAYSTACK_SECRET_KEY: paystack.secret,
+    PAYSTACK_BASE_URL: paystack.url,
+  });
   fx = await setupAirtime(ctx);
   await setSetting(ctx, 'wallets.customer.enabled', true);
   await setSetting(ctx, 'wallets.organization.enabled', true);
@@ -32,6 +39,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await ctx.close();
+  await paystack.stop();
 });
 
 async function withPin(c: Customer) {
@@ -352,5 +360,41 @@ describe('statements', () => {
       .set(auth(viewer))
       .expect(200);
     expect(JSON.stringify(orders.body)).toContain(order.orderNumber);
+  });
+});
+
+describe('funding the business wallet by card', () => {
+  it('credits the business wallet; owners can confirm, buyers cannot see it', async () => {
+    const { owner, orgId } = await activeOrg();
+    const buyer = await addMember(orgId, owner, 'BUYER');
+    const denied = await ctx
+      .http()
+      .post(`/api/v1/organizations/${orgId}/wallet/fund`)
+      .set(auth(buyer))
+      .send({ amountKobo: '2000000' });
+    expect(denied.status).toBe(403);
+
+    const init = await ctx
+      .http()
+      .post(`/api/v1/organizations/${orgId}/wallet/fund`)
+      .set(auth(owner))
+      .send({ amountKobo: '2000000' })
+      .expect(200);
+    paystack.pay(init.body.reference as string);
+    await ctx
+      .http()
+      .get(`/api/v1/payments/${init.body.reference}/verify`)
+      .set(auth(buyer))
+      .expect(404);
+    const v = await ctx
+      .http()
+      .get(`/api/v1/payments/${init.body.reference}/verify`)
+      .set(auth(owner))
+      .expect(200);
+    expect(v.body).toMatchObject({ status: 'SUCCESS', organizationId: orgId, order: null });
+    expect(await orgBalance(orgId)).toBe(2_000_000n);
+    // The owner's personal wallet is untouched.
+    const personal = await ctx.app.get(WalletService).find(owner.userId, 'CUSTOMER');
+    expect(personal?.ledgerAccount.balanceKobo ?? 0n).toBe(0n);
   });
 });

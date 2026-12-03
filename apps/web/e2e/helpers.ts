@@ -71,6 +71,14 @@ export async function staffApi(request: APIRequestContext, s: E2eStaff, ip: stri
   const { accessToken } = (await verify.json()) as { accessToken: string };
   const auth = { ...headers, Authorization: `Bearer ${accessToken}` };
   return {
+    /** Fresh MFA for sensitive actions: the next 30-second code (the login used this one). */
+    stepUp: async () => {
+      const res = await request.post(`${base}/auth/step-up`, {
+        headers: auth,
+        data: { code: totp(s.totpSecret, Date.now() + 30_000) },
+      });
+      expect(res.status(), await res.text()).toBe(200);
+    },
     get: async <T>(path: string): Promise<T> => {
       const res = await request.get(`${base}${path}`, { headers: auth });
       expect(res.ok(), await res.text()).toBe(true);

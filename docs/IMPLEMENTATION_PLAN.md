@@ -91,7 +91,7 @@ Each phase ends with: summary, files created/modified, test results, outstanding
 
 **Tests / acceptance**: (10) failed document upload (wrong type, oversize, scan failure, expired URL) handled without orphaned records; workflow transition guards; CAC cannot be COMPLETED without official reference + certificate; staff document access is permission-checked and audited.
 
-### Phase 6 — Commercial features
+### Phase 6 — Commercial features ✅ complete ([report](phase-reports/phase-6.md))
 
 **Scope**: agent registration → verification → approval; agent tiers and pricing; agent wallet funding (incl. Monnify reserved accounts); agent portal (dashboard, buy for customers, sales reports, commissions, referrals); commission rules admin with preview; referral tracking; corporate accounts (organisations, members, consolidated wallet/billing, statements).
 

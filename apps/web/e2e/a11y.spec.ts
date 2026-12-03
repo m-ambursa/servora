@@ -27,6 +27,8 @@ const PRIVATE = [
   '/notifications',
   '/support',
   '/requests',
+  '/agent',
+  '/business',
   '/requests/new/cac-business-name',
   '/requests/new/cac-limited-company',
   '/requests/new/nin-modification',

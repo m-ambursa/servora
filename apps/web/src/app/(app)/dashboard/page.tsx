@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Phone, Tv, Wifi, Zap } from 'lucide-react';
+import { ArrowRight, BadgePercent, Building2, Phone, Tv, Wifi, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { Card, EmptyState, Skeleton, buttonVariants } from '@servora/ui';
 import { OrderRow } from '@/components/order-bits';
@@ -82,6 +82,40 @@ export default function DashboardPage() {
           </Card>
         ) : null}
       </div>
+
+      <section aria-labelledby="more-heading" className="grid gap-3 sm:grid-cols-2">
+        <h2 id="more-heading" className="sr-only">
+          More ways to use Servora
+        </h2>
+        <Link
+          href="/agent"
+          className="flex items-center gap-3 rounded-card border border-border bg-surface p-4 hover:border-primary"
+        >
+          <BadgePercent className="size-6 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            <span className="block font-semibold">
+              {me.data?.roles.includes('AGENT') ? 'Agent portal' : 'Become an agent'}
+            </span>
+            <span className="block text-sm text-muted-foreground">
+              {me.data?.roles.includes('AGENT')
+                ? 'Sales, commissions and referrals.'
+                : 'Sell to customers and earn commission.'}
+            </span>
+          </span>
+        </Link>
+        <Link
+          href="/business"
+          className="flex items-center gap-3 rounded-card border border-border bg-surface p-4 hover:border-primary"
+        >
+          <Building2 className="size-6 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            <span className="block font-semibold">Business accounts</span>
+            <span className="block text-sm text-muted-foreground">
+              A shared wallet for your team, with limits and statements.
+            </span>
+          </span>
+        </Link>
+      </section>
 
       <Card className="p-0 sm:p-0">
         <div className="flex items-center justify-between px-5 pt-5">

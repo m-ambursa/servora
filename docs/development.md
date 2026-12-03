@@ -240,3 +240,36 @@ exercise retries. Both adapters refuse to start in staging/production.
 and set `SCANNER_PROVIDER=clamav`, `CLAMAV_HOST`, `CLAMAV_PORT`. Keep `freshclam` updating
 signatures. If clamd is down, scans retry and then fail closed: the document is rejected and the
 customer is asked to upload again.
+
+## Agents, commissions and business accounts (Phase 6)
+
+**Agents**: a customer applies at `/agent`. Staff approve with `POST /api/v1/admin/agents/:id/approve`
+(`agents:approve` + step-up; see Swagger). Agents only see products that have an **AGENT price**:
+add `audience: AGENT` pricing rows (optionally per tier) through the normal maker–checker pricing
+flow. There is no fallback to customer prices.
+
+**Commission rules**: `POST /api/v1/admin/commissions/rules/preview` shows what a rule would pay,
+which rule it replaces and margin warnings. `POST /admin/commissions/rules` (step-up) only
+requests the rule; a second person approves it under `/admin/approvals`. Rules are never edited:
+add a new one with a later start, or retire the old one. Settings:
+- `commissions.hold_hours` (default 24; 0 credits at once). Credits run every 10 minutes
+  (`commission.release`).
+- `referrals.window_days`: how long after sign-up referral commission is earned.
+
+**Business accounts**: open one at `/business`. Staff verify it with
+`POST /api/v1/admin/organizations/:id/verify` (`customers:manage` + step-up), which creates the
+business wallet. `wallets.organization.enabled` turns business wallets off entirely.
+
+**Reserved accounts (bank-transfer funding)** use Monnify (`MONNIFY_API_KEY`, `MONNIFY_SECRET_KEY`,
+`MONNIFY_CONTRACT_CODE`, `MONNIFY_BASE_URL`). In the Monnify dashboard:
+- point the webhook URL at `https://<api>/api/v1/webhooks/monnify`;
+- enable reserved accounts on the contract.
+
+In development, without Monnify credentials, the "open a transfer account" button returns 503
+`RESERVED_ACCOUNTS_UNAVAILABLE`; card funding still works. The integration tests use a local fake
+Monnify (`apps/api/test/support/fake-monnify.ts`). The BVN/NIN is sent to Monnify and never stored.
+
+**Reversing a delivered order** (provider reversed it after reporting success):
+confirm with the provider first, then
+`POST /api/v1/admin/orders/:id/reverse-delivery` with `{ "providerReversalConfirmed": true, "reason": "…" }`
+(step-up). The customer is refunded and commissions are reversed.

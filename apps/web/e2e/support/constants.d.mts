@@ -11,6 +11,9 @@ export declare const CUSTOMERS: {
   wallet: E2eCustomer;
   a11y: E2eCustomer;
   business: E2eCustomer;
+  agent: E2eCustomer;
+  owner: E2eCustomer;
+  member: E2eCustomer;
 };
 export interface E2eStaff {
   email: string;
@@ -18,5 +21,10 @@ export interface E2eStaff {
   totpSecret: string;
   role: string;
 }
-export declare const STAFF: { manager: E2eStaff; partner: E2eStaff };
+export declare const STAFF: {
+  manager: E2eStaff;
+  partner: E2eStaff;
+  admin: E2eStaff;
+  bizAdmin: E2eStaff;
+};
 export declare const ASSISTED_PRICES: { priceKobo: number; feeKobo: number };
