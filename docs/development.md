@@ -273,3 +273,28 @@ Monnify (`apps/api/test/support/fake-monnify.ts`). The BVN/NIN is sent to Monnif
 confirm with the provider first, then
 `POST /api/v1/admin/orders/:id/reverse-delivery` with `{ "providerReversalConfirmed": true, "reason": "…" }`
 (step-up). The customer is refunded and commissions are reversed.
+
+## Admin console and operations (Phase 7)
+
+**Admin console** (`apps/admin`, port 3001): `pnpm --filter @servora/admin dev`. Sign in with the
+bootstrap admin; staff need an authenticator app. Pages follow the permissions of the signed-in
+role, and sensitive actions ask for a fresh code (step-up). Browser tests:
+`pnpm --filter @servora/admin e2e` (desktop, mobile and an axe scan of every page in light and
+dark themes; uses its own stack on ports 3200/4200 and database `servora_e2e_admin`).
+
+**Security checks**: `pnpm audit --audit-level high`; the authorisation matrix is part of the
+integration suite; ZAP: see [operations/security-testing.md](operations/security-testing.md).
+
+**Load tests**: `loadtest/run.sh` (k6); see [operations/load-testing.md](operations/load-testing.md).
+
+**Metrics**: set `METRICS_TOKEN` (32+ chars) and scrape `GET /api/v1/health/metrics` with
+`Authorization: Bearer <token>`.
+
+**Retention**: the worker runs `ops.retention` daily. Periods are in
+`apps/api/src/modules/retention/retention.service.ts` and must match
+[compliance/retention-schedule.md](compliance/retention-schedule.md).
+
+**Production**: [deployment guide](operations/deployment.md), [monitoring](operations/monitoring.md),
+[runbook](operations/runbook.md), [backups and restore drills](operations/backup-restore.md).
+Build the images locally with `docker compose -f infra/docker-compose.prod.yml build`.
+

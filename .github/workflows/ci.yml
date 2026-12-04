@@ -94,6 +94,96 @@ jobs:
       - name: End-to-end (mock VTU, fake Paystack, axe)
         run: pnpm --filter @servora/web e2e
 
+  admin-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: test
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: servora
+          POSTGRES_PASSWORD: servora
+          POSTGRES_DB: servora
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U servora" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://servora:servora@localhost:5432/servora?schema=public
+      TEST_DATABASE_ADMIN_URL: postgresql://servora:servora@localhost:5432/postgres
+      TEST_REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @servora/admin exec playwright install --with-deps chromium
+      - name: Admin console end-to-end (MFA, maker–checker, roles, axe)
+        run: pnpm --filter @servora/admin e2e
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: test
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: servora
+          POSTGRES_PASSWORD: servora
+          POSTGRES_DB: servora
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U servora" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://servora:servora@localhost:5432/servora?schema=public
+      TEST_DATABASE_ADMIN_URL: postgresql://servora:servora@localhost:5432/postgres
+      TEST_REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Dependency audit (high and critical fail the build)
+        run: pnpm audit --audit-level high
+      - name: Build
+        run: |
+          pnpm --filter @servora/shared build
+          pnpm --filter @servora/api build
+          API_ORIGIN=http://127.0.0.1:4200 pnpm --filter @servora/web build
+          API_ORIGIN=http://127.0.0.1:4200 pnpm --filter @servora/admin build
+      - name: Start the stack (throwaway database, mock providers)
+        run: |
+          E2E_STACK=admin node apps/web/e2e/support/stack.mjs > stack.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:4200/api/v1/health/ready && break; sleep 2; done
+          (cd apps/web && API_ORIGIN=http://127.0.0.1:4200 npx next start --port 3100 &)
+          (cd apps/admin && API_ORIGIN=http://127.0.0.1:4200 npx next start --port 3200 &)
+          for p in 3100 3200; do for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:$p/login && break; sleep 1; done; done
+      - name: OWASP ZAP baseline (web, admin, API)
+        run: scripts/security/zap-baseline.sh http://localhost:3100 http://localhost:3200 http://127.0.0.1:4200/api/v1/services
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-reports
+          path: security-reports/
+          retention-days: 14
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -111,7 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {count > 0 ? (
                 <span
                   aria-hidden="true"
-                  className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[0.65rem] font-bold leading-4 text-white dark:text-background"
+                  className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[0.65rem] font-bold leading-4 text-danger-foreground"
                 >
                   {count > 9 ? '9+' : count}
                 </span>

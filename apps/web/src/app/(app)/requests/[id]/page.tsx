@@ -122,6 +122,7 @@ function SubmitPanel({ r }: { r: RequestDetail }) {
         <CardTitle>Submit and pay</CardTitle>
       </CardHeader>
       <form
+        method="post"
         className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
@@ -201,6 +202,7 @@ function RespondPanel({ r, onDone }: { r: RequestDetail; onDone: () => void }) {
         See the latest update below. Upload any document we asked for, then send us a reply.
       </p>
       <form
+        method="post"
         className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
@@ -254,6 +256,7 @@ function CancelPanel({ r, onDone }: { r: RequestDetail; onDone: () => void }) {
   return (
     <Card>
       <form
+        method="post"
         className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();

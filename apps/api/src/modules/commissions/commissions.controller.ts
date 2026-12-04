@@ -88,6 +88,13 @@ export class AdminCommissionsController {
     return this.commissions.reverseManually(user, id, body.reason);
   }
 
+  @Get('rules/targets')
+  @RequirePermissions(PERMISSIONS.COMMISSIONS_READ)
+  @ApiOperation({ summary: 'Services and products a rule can target' })
+  targets() {
+    return this.commissions.ruleTargets();
+  }
+
   @Get('rules')
   @RequirePermissions(PERMISSIONS.COMMISSIONS_READ)
   @ApiZodQuery(rulesQuery)

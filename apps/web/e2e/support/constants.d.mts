@@ -1,4 +1,5 @@
 export declare const PORTS: { web: number; api: number; paystack: number };
+export declare const ADMIN_PORTS: { web: number; api: number; paystack: number };
 export interface E2eCustomer {
   phone: string;
   password: string;
@@ -26,5 +27,6 @@ export declare const STAFF: {
   partner: E2eStaff;
   admin: E2eStaff;
   bizAdmin: E2eStaff;
+  auditor: E2eStaff;
 };
 export declare const ASSISTED_PRICES: { priceKobo: number; feeKobo: number };

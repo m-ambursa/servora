@@ -10,6 +10,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from '@servora/shared';
 import type { Request } from 'express';
@@ -84,6 +85,11 @@ export class PaymentsController {
   }
 }
 
+/**
+ * Gateways deliver from a few addresses, in bursts. Every request is signature-checked before
+ * anything is stored, so the per-IP app throttle is skipped here (Nginx keeps a generous limit).
+ */
+@SkipThrottle()
 @Controller('webhooks')
 export class WebhooksController {
   constructor(private readonly payments: PaymentsService) {}

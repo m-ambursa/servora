@@ -119,6 +119,7 @@ export default function CablePage() {
         what="cable TV"
       >
         <form
+          method="post"
           onSubmit={onSubmit}
           noValidate
           className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start"

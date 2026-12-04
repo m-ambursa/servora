@@ -52,7 +52,7 @@ function PinForm({ hasPin, onDone }: { hasPin: boolean; onDone: () => void }) {
     }
   });
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-4">
+    <form method="post" onSubmit={onSubmit} noValidate className="grid gap-4">
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={hasPin ? 'New PIN' : 'PIN'} error={e.pin?.message}>
@@ -185,6 +185,7 @@ export default function WalletPage() {
             <CardDescription>Pay by card, bank transfer or USSD.</CardDescription>
           </CardHeader>
           <form
+            method="post"
             className="grid gap-3"
             onSubmit={(e) => {
               e.preventDefault();

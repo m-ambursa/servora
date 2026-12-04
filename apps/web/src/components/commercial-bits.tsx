@@ -192,6 +192,7 @@ export function ReservedAccountCard({ path, needsEmail }: { path: string; needsE
         </ul>
       ) : (
         <form
+          method="post"
           noValidate
           className="grid gap-4"
           onSubmit={form.handleSubmit((v) => {

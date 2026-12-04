@@ -1,0 +1,100 @@
+# Alert rules for the gauges served at /api/v1/health/metrics (docs/operations/monitoring.md).
+# severity=page wakes someone up; severity=ticket is handled in working hours.
+groups:
+  - name: servora
+    rules:
+      - alert: ApiDown
+        expr: up{job="servora-api"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: The API is not answering metrics scrapes.
+          runbook: docs/operations/runbook.md#api-down
+
+      - alert: WorkerStalled
+        expr: servora_outbox_oldest_due_seconds > 120
+        for: 3m
+        labels: { severity: page }
+        annotations:
+          summary: Outbox events are not being published (worker down or Redis unavailable).
+          runbook: docs/operations/runbook.md#worker-stalled
+
+      - alert: WebhookBacklog
+        expr: servora_webhook_oldest_unprocessed_seconds > 300
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: Signed provider webhooks have waited over 5 minutes to be processed.
+          runbook: docs/operations/runbook.md#webhook-backlog
+
+      - alert: QueueBacklog
+        expr: sum by (queue) (servora_queue_jobs{state="waiting"}) > 1000
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'Queue {{ $labels.queue }} has over 1000 waiting jobs.'
+          runbook: docs/operations/runbook.md#queue-backlog
+
+      - alert: DeadLetters
+        expr: sum(servora_queue_jobs{queue="dead-letter",state=~"waiting|delayed"}) > 0
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: Jobs exhausted their retries; review them in the admin console (Jobs).
+          runbook: docs/operations/runbook.md#dead-letters
+
+      - alert: OrdersStuckInFlight
+        expr: servora_orders_in_flight_over_30m > 0
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: Paid or processing orders are older than 30 minutes.
+          runbook: docs/operations/runbook.md#stuck-orders
+
+      - alert: OrdersNeedReview
+        expr: servora_orders{status="REQUIRES_REVIEW"} > 0
+        for: 30m
+        labels: { severity: ticket }
+        annotations:
+          summary: Orders with an unknown provider outcome are waiting for staff.
+          runbook: docs/operations/runbook.md#stuck-orders
+
+      - alert: RefundsFailing
+        expr: servora_refunds{status="FAILED"} > 0
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: Refunds have failed and need a retry or manual handling.
+          runbook: docs/operations/runbook.md#failed-refunds
+
+      - alert: ProviderFloatLow
+        expr: servora_provider_balance_kobo < on (provider) servora_provider_low_balance_threshold_kobo
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: 'Provider {{ $labels.provider }} float is below its alert level.'
+          runbook: docs/operations/runbook.md#low-float
+
+      - alert: ProviderBalanceStale
+        expr: servora_provider_balance_age_seconds > 3600
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'No balance check for {{ $labels.provider }} in over an hour.'
+          runbook: docs/operations/runbook.md#low-float
+
+      - alert: LedgerCheckFailed
+        expr: servora_ledger_check_passed == 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: The latest ledger invariant check found issues (or has never run).
+          runbook: docs/operations/runbook.md#ledger-issues
+
+      - alert: LedgerCheckMissing
+        expr: servora_ledger_check_age_seconds > 26 * 3600 or servora_ledger_check_age_seconds < 0
+        for: 30m
+        labels: { severity: ticket }
+        annotations:
+          summary: The nightly ledger invariant check has not run in over 26 hours.
+          runbook: docs/operations/runbook.md#ledger-issues

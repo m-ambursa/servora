@@ -1,0 +1,6 @@
+# Filled-in configuration and key material never go into git.
+env/*.env
+env/metrics_token
+env/alertmanager.yml
+certs/
+nginx/admin-allowlist.conf

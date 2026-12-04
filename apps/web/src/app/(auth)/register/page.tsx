@@ -65,7 +65,7 @@ function VerifyStep({ phone }: { phone: string }) {
         We sent a 6-digit code by SMS to{' '}
         <strong className="text-foreground">{phoneDisplay(phone)}</strong>.
       </p>
-      <form onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
+      <form method="post" onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <Field label="Verification code" error={form.formState.errors.code?.message}>
           {(p) => (
@@ -144,7 +144,7 @@ function RegisterForm() {
     <Card>
       <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
       <p className="mt-1 text-sm text-muted-foreground">It takes less than a minute.</p>
-      <form onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
+      <form method="post" onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="First name" error={e.firstName?.message}>

@@ -66,6 +66,7 @@ export default function DataPage() {
         what="data plans"
       >
         <form
+          method="post"
           onSubmit={onSubmit}
           noValidate
           className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start"

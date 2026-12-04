@@ -1,0 +1,33 @@
+{
+  "name": "@servora/admin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "start": "next start --port 3001",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "e2e": "pnpm --filter @servora/shared build && pnpm --filter @servora/api build && API_ORIGIN=http://127.0.0.1:4200 next build && playwright test"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "7.0.10",
+    "@servora/shared": "workspace:*",
+    "@servora/ui": "workspace:*",
+    "@tanstack/react-query": "5.108.4",
+    "lucide-react": "1.87.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.92.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "tailwindcss": "4.3.5"
+  }
+}

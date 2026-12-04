@@ -8,15 +8,22 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startFakePaystack } from './fake-paystack.mjs';
-import { PORTS } from './constants.mjs';
+import { ADMIN_PORTS, PORTS as WEB_PORTS } from './constants.mjs';
+
+// E2E_STACK=admin: the admin app's suite (own ports and database).
+const forAdmin = process.env.E2E_STACK === 'admin';
+const PORTS = forAdmin ? ADMIN_PORTS : WEB_PORTS;
+const dbName = forAdmin ? 'servora_e2e_admin' : 'servora_e2e';
 
 const apiDir = fileURLToPath(new URL('../../../api/', import.meta.url));
 const adminUrl = new URL(
   process.env.TEST_DATABASE_ADMIN_URL ?? 'postgresql://servora:servora@localhost:5432/postgres',
 );
 const dbUrl = new URL(adminUrl);
-dbUrl.pathname = '/servora_e2e';
-const paystackSecret = `sk_test_e2e_${randomBytes(8).toString('hex')}`;
+dbUrl.pathname = `/${dbName}`;
+// Load tests (loadtest/) sign webhooks themselves, so they may supply the test secret.
+const paystackSecret =
+  process.env.E2E_PAYSTACK_SECRET ?? `sk_test_e2e_${randomBytes(8).toString('hex')}`;
 
 const env = {
   ...process.env,
@@ -24,7 +31,7 @@ const env = {
   PORT: String(PORTS.api),
   DATABASE_URL: dbUrl.toString(),
   REDIS_URL: process.env.TEST_REDIS_URL ?? 'redis://localhost:6379',
-  REDIS_KEY_PREFIX: `e2e-${Date.now()}:`,
+  REDIS_KEY_PREFIX: `${dbName}-${Date.now()}:`,
   JWT_ACCESS_SECRET: randomBytes(48).toString('base64'),
   ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   HMAC_KEY: randomBytes(32).toString('base64'),
@@ -58,8 +65,8 @@ const requireApi = createRequire(`${apiDir}package.json`);
 const pg = (await import(pathToFileURL(requireApi.resolve('pg')).href)).default;
 const admin = new pg.Client({ connectionString: adminUrl.toString() });
 await admin.connect();
-await admin.query('DROP DATABASE IF EXISTS servora_e2e WITH (FORCE)');
-await admin.query('CREATE DATABASE servora_e2e');
+await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+await admin.query(`CREATE DATABASE ${dbName}`);
 await admin.end();
 
 run('npx', ['prisma', 'migrate', 'deploy']);
@@ -75,11 +82,13 @@ await startFakePaystack({
 const children = ['dist/main.js', 'dist/worker.js'].map((entry) =>
   spawn('node', ['--enable-source-maps', entry], { cwd: apiDir, env, stdio: 'inherit' }),
 );
-const stop = () => {
-  for (const c of children) c.kill('SIGTERM');
-  process.exit(0);
+// API and worker live and die together: an orphaned worker would keep consuming this database's
+// outbox after the next run recreates it.
+const stop = (code = 0) => {
+  for (const c of children) if (c.exitCode === null) c.kill('SIGTERM');
+  process.exit(code);
 };
-process.on('SIGTERM', stop);
-process.on('SIGINT', stop);
-for (const c of children) c.on('exit', (code) => code && code !== 0 && process.exit(code));
+process.on('SIGTERM', () => stop(0));
+process.on('SIGINT', () => stop(0));
+for (const c of children) c.on('exit', (code) => stop(code ?? 1));
 console.warn('[e2e] stack running');

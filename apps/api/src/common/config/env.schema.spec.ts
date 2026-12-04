@@ -37,6 +37,13 @@ const issues = (env: Record<string, string>) => {
 };
 
 describe('environment validation', () => {
+  it('treats empty values from env files as unset', () => {
+    const env = parseEnv({ ...valid, VMONIE_API_URL: '', METRICS_TOKEN: '', COOKIE_DOMAIN: '' });
+    expect(env.VMONIE_API_URL).toBeUndefined();
+    expect(env.METRICS_TOKEN).toBeUndefined();
+    expect(env.COOKIE_SECURE).toBe(true);
+  });
+
   it('accepts a minimal development configuration with secure defaults', () => {
     const env = parseEnv(valid);
     expect(env.APP_ENV).toBe('development');

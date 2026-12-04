@@ -38,10 +38,24 @@ export async function createApp(
   );
   app.use((req: import('express').Request, res: import('express').Response, next: () => void) => {
     if (!req.path.startsWith('/api/docs')) {
-      res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
+      );
     }
     res.setHeader('Cache-Control', 'no-store');
     next();
+  });
+  // Only /api/v1 is served. Anything else gets a plain JSON 404 here, with the headers above, rather
+  // than Express's default HTML error page (which replaces them).
+  app.use((req: import('express').Request, res: import('express').Response, next: () => void) => {
+    if (req.path === `/${API_PREFIX}` || req.path.startsWith(`/${API_PREFIX}/`)) return next();
+    res
+      .status(404)
+      .type('application/problem+json')
+      .send(
+        JSON.stringify({ type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' }),
+      );
   });
   // Development/test local document storage receives files as the raw request body.
   app.use(

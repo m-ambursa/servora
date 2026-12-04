@@ -101,7 +101,7 @@ function LoginForm() {
         <p className="mt-1 text-sm text-muted-foreground">
           Enter the 6-digit code from your authenticator app, or one of your recovery codes.
         </p>
-        <form onSubmit={(e) => void onCode(e)} className="mt-6 grid gap-4" noValidate>
+        <form method="post" onSubmit={(e) => void onCode(e)} className="mt-6 grid gap-4" noValidate>
           {error ? <Alert tone="danger">{error}</Alert> : null}
           <Field label="Code">
             {(p) => (
@@ -140,7 +140,7 @@ function LoginForm() {
       <p className="mt-1 text-sm text-muted-foreground">
         Welcome back. Use your phone number or email.
       </p>
-      <form onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
+      <form method="post" onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <Field label="Phone number or email" error={form.formState.errors.identifier?.message}>
           {(p) => (

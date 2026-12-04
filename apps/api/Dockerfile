@@ -12,7 +12,10 @@ FROM base AS build
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+# Optional `--secret id=extra_ca,src=…`: a CA bundle for builds behind a TLS-inspecting proxy.
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=secret,id=extra_ca,required=false \
+    if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi \
+ && pnpm install --frozen-lockfile
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 # `prisma generate` only needs a syntactically valid URL; nothing connects at build time.

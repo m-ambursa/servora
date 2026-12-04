@@ -19,5 +19,6 @@
 | [0015](0015-assisted-services-and-documents.md) | Assisted services: request workflow, licensed partners, encrypted sensitive fields, quarantined and scanned document uploads | Accepted |
 | [0016](0016-vmonie-provider.md) | VMonie as a bills/VTU provider: idempotency-key requests, by-key requery, signed webhooks as requery triggers | Accepted |
 | [0017](0017-agents-commissions-business-accounts.md) | Agents, referrals, commissions (hold, credit, clawback), reserved-account funding and business accounts | Accepted |
+| [0018](0018-administration-and-production.md) | Admin console, authorisation matrix tests, scrape-time metrics, Compose + nginx production stack, verified backups, automated retention | Accepted |
 
 Template: Context → Decision → Consequences.

@@ -54,6 +54,8 @@ export const envSchema = z
     COOKIE_DOMAIN: z.string().optional(),
 
     SWAGGER_ENABLED: bool.optional(),
+    /** Bearer token for GET /api/v1/health/metrics (Prometheus). Unset: the endpoint returns 404. */
+    METRICS_TOKEN: secret(32).optional(),
 
     SMS_PROVIDER: z.enum(['mock', 'termii']).default('mock'),
     TERMII_API_KEY: z.string().optional(),
@@ -294,7 +296,9 @@ export class ConfigValidationError extends Error {
 }
 
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = envSchema.safeParse(source);
+  // `KEY=` in an env file means "not set" (Docker and dotenv both pass it as an empty string).
+  const cleaned = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== ''));
+  const result = envSchema.safeParse(cleaned);
   if (!result.success) {
     // Never echo values: they may be secrets.
     throw new ConfigValidationError(

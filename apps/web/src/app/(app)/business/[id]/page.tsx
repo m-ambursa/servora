@@ -71,6 +71,7 @@ function FundCard({ org }: { org: OrganizationDetail }) {
         </CardDescription>
       </CardHeader>
       <form
+        method="post"
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
@@ -209,7 +210,7 @@ function MembersTab({ org }: { org: OrganizationDetail }) {
             They need a Servora account. Buyers spend from the wallet; viewers see statements.
           </CardDescription>
         </CardHeader>
-        <form onSubmit={add} noValidate className="grid gap-4">
+        <form method="post" onSubmit={add} noValidate className="grid gap-4">
           {error ? <Alert tone="danger">{error}</Alert> : null}
           <div className="grid gap-4 sm:grid-cols-[1fr_10rem_12rem]">
             <Field label="Phone or email" error={e.identifier?.message}>

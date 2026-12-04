@@ -68,7 +68,7 @@ function NewTicket() {
     }
   });
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-4">
+    <form method="post" onSubmit={onSubmit} noValidate className="grid gap-4">
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {orderId ? <Alert tone="info">This ticket will be linked to your order.</Alert> : null}
       <Field label="Subject" error={form.formState.errors.subject?.message}>

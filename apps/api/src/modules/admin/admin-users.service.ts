@@ -16,6 +16,7 @@ export interface ListUsersQuery {
   search?: string | undefined;
   role?: string | undefined;
   status?: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'CLOSED' | undefined;
+  staff?: 'true' | 'false' | undefined;
 }
 
 const PERMISSION_FOR_TARGET = { staff: 'staff:manage', customer: 'customers:manage' } as const;
@@ -32,7 +33,14 @@ export class AdminUsersService {
   async list(q: ListUsersQuery) {
     const where: Prisma.UserWhereInput = {
       ...(q.status ? { status: q.status } : {}),
-      ...(q.role ? { roles: { some: { role: { code: q.role } } } } : {}),
+      AND: [
+        ...(q.role ? [{ roles: { some: { role: { code: q.role } } } }] : []),
+        ...(q.staff === 'true'
+          ? [{ roles: { some: { role: { isStaff: true } } } }]
+          : q.staff === 'false'
+            ? [{ roles: { none: { role: { isStaff: true } } } }]
+            : []),
+      ],
       ...(q.search
         ? {
             OR: [

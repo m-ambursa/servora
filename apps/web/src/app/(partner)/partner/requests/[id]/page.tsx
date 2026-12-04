@@ -91,6 +91,7 @@ function OfferPanel({ r, onDone }: { r: PartnerRequestView; onDone: () => void }
       {error ? <Alert tone="danger">{errorMessage(error)}</Alert> : null}
       {declining ? (
         <form
+          method="post"
           className="mt-2 grid gap-3"
           onSubmit={(e) => {
             e.preventDefault();
@@ -164,6 +165,7 @@ function SensitivePanel({ r }: { r: PartnerRequestView }) {
         <>
           <KeyValues rows={masked} />
           <form
+            method="post"
             className="mt-4 grid gap-3"
             onSubmit={(e) => {
               e.preventDefault();
@@ -250,6 +252,7 @@ function WorkPanel({ r, onDone }: { r: PartnerRequestView; onDone: () => void })
       </CardHeader>
       <div className="grid gap-6">
         <form
+          method="post"
           className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
@@ -275,6 +278,7 @@ function WorkPanel({ r, onDone }: { r: PartnerRequestView; onDone: () => void })
           </Button>
         </form>
         <form
+          method="post"
           className="grid gap-3"
           onSubmit={(e) => {
             e.preventDefault();
@@ -340,6 +344,7 @@ function NotePanel({ r, onDone }: { r: PartnerRequestView; onDone: () => void })
   });
   return (
     <form
+      method="post"
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();

@@ -68,7 +68,7 @@ function CreateForm({ onCancel }: { onCancel?: () => void }) {
           and monthly statements. We verify the business before the wallet can be used.
         </CardDescription>
       </CardHeader>
-      <form onSubmit={onSubmit} noValidate className="grid gap-4">
+      <form method="post" onSubmit={onSubmit} noValidate className="grid gap-4">
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <Field label="Registered business name" error={e.name?.message}>
           {(p) => <Input {...p} autoComplete="organization" {...form.register('name')} />}

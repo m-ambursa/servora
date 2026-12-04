@@ -15,6 +15,9 @@ export default tseslint.config(
       'apps/web/postcss.config.mjs',
       'apps/web/playwright-report/**',
       'apps/web/test-results/**',
+      'apps/admin/postcss.config.mjs',
+      'apps/admin/playwright-report/**',
+      'apps/admin/test-results/**',
     ],
   },
   js.configs.recommended,
@@ -52,7 +55,7 @@ export default tseslint.config(
   },
   {
     // Browser code: react-hook-form's handleSubmit returns a promise by design.
-    files: ['apps/web/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
+    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
     rules: {
       '@typescript-eslint/no-misused-promises': [
@@ -117,7 +120,12 @@ export default tseslint.config(
   },
   {
     // CLI scripts report progress on stdout.
-    files: ['apps/api/prisma/**/*.ts'],
+    files: ['apps/api/prisma/**/*.ts', 'loadtest/**/*.mjs'],
     rules: { 'no-console': 'off' },
+  },
+  {
+    // k6 scripts run in k6's JavaScript runtime, not Node.
+    files: ['loadtest/**/*.js'],
+    languageOptions: { globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' } },
   },
 );

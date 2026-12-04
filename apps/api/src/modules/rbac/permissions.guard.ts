@@ -6,12 +6,13 @@ import {
   IS_PUBLIC,
   REQUIRE_STEP_UP,
   REQUIRED_PERMISSIONS,
+  STAFF_ONLY,
 } from '../../common/security/decorators.js';
 import type { AuthenticatedRequest } from '../../common/security/principal.js';
 import { AuditService } from '../audit/audit.service.js';
 
 /**
- * Enforces @RequirePermissions and @RequireStepUp. Denials are audited, so attempted
+ * Enforces @RequirePermissions, @StaffOnly and @RequireStepUp. Denials are audited, so attempted
  * privilege misuse is visible to administrators.
  */
 @Injectable()
@@ -34,14 +35,15 @@ export class PermissionsGuard implements CanActivate {
     const principal = req.principal;
     if (!principal) throw AppError.unauthorized();
 
+    const staffOnly = this.reflector.getAllAndOverride<boolean>(STAFF_ONLY, targets) ?? false;
     const missing = required.filter((p) => !principal.permissions.has(p));
-    if (missing.length > 0) {
+    if (missing.length > 0 || (staffOnly && !principal.isStaff)) {
       await this.audit.recordSafely({
         action: 'authz.denied',
         actorId: principal.userId,
         actorType: principal.isStaff ? 'STAFF' : 'USER',
         outcome: 'DENIED',
-        metadata: { method: req.method, route: routeOf(req), missing },
+        metadata: { method: req.method, route: routeOf(req), missing, staffOnly },
       });
       throw AppError.forbidden();
     }

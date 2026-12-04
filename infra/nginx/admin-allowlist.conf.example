@@ -1,0 +1,4 @@
+# Copy to admin-allowlist.conf (kept out of git) and list the office and VPN egress addresses.
+# Anything not allowed here is denied before it reaches the admin console or its API.
+allow 203.0.113.10;      # office (example address, RFC 5737)
+allow 198.51.100.0/28;   # VPN egress (example range)

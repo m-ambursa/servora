@@ -91,6 +91,7 @@ export default function TicketPage() {
         <Alert tone="info">This request is closed. Open a new one if you still need help.</Alert>
       ) : (
         <form
+          method="post"
           className="grid gap-3"
           onSubmit={(e) => {
             e.preventDefault();

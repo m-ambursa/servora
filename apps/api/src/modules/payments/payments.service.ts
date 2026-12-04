@@ -62,6 +62,23 @@ export class PaymentsService implements OnModuleInit {
       attempts: this.config.get('PAYMENT_VERIFY_ATTEMPTS'),
       backoffMs: 5_000,
       handler: async (p) => {
+        // A payment record exists before the customer reaches the gateway, so a webhook for a
+        // reference we never issued (another integration on the same account, or a forged-but-
+        // signed replay) cannot become valid later: record it once instead of retrying.
+        if (
+          p.webhookEventId &&
+          !(await this.prisma.paymentRecord.count({ where: { reference: p.reference } }))
+        ) {
+          this.logger.warn(
+            { webhookEventId: p.webhookEventId },
+            'Webhook for an unknown payment reference',
+          );
+          await this.prisma.webhookEvent.update({
+            where: { id: p.webhookEventId },
+            data: { processedAt: new Date(), error: 'unknown payment reference' },
+          });
+          return;
+        }
         await this.verify(p.reference);
         if (p.webhookEventId)
           await this.prisma.webhookEvent.update({

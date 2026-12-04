@@ -273,7 +273,22 @@ export class AdminCatalogueController {
   @Get('providers')
   @RequirePermissions(PERMISSIONS.PROVIDERS_READ)
   async providers() {
-    return { providers: await this.prisma.serviceProvider.findMany({ orderBy: { code: 'asc' } }) };
+    const rows = await this.prisma.serviceProvider.findMany({ orderBy: { code: 'asc' } });
+    // Explicit DTO: the balance columns are bigint, which JSON cannot carry.
+    return {
+      providers: rows.map((p) => ({
+        id: p.id,
+        code: p.code,
+        name: p.name,
+        status: p.status,
+        capabilities: p.capabilities,
+        lastBalanceKobo: kobo(p.lastBalanceKobo),
+        balanceCheckedAt: p.balanceCheckedAt,
+        lowBalanceThresholdKobo: kobo(p.lowBalanceThresholdKobo),
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
+      })),
+    };
   }
 
   @Post('providers')

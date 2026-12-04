@@ -39,10 +39,10 @@
 
 ## 5. Data protection (NDPA 2023)
 
-- Data minimisation per service; retention schedule in `system_settings` with scheduled purge/anonymisation jobs.
+- Data minimisation per service. Retention follows [the retention schedule](../compliance/retention-schedule.md): a nightly `ops.retention` job deletes expired operational records; financial and statutory records follow the documented procedure.
 - Field-level encryption (AES-256-GCM, envelope keys, `key_version` column) for NIN, BVN-like identifiers, dates of birth on ID-related requests; HMAC blind index for exact-match lookup.
 - Logs: pino redaction of `password`, `pin`, `token`, `nin`, `authorization`, card data, phone (masked).
-- Consent and privacy notice acceptance recorded with version and timestamp; data-subject export/delete requests handled via support workflow.
+- Consent and privacy notice acceptance recorded with version and timestamp ([privacy notice template](../compliance/privacy-notice-template.md)). Data subject requests and breaches follow [the DSR procedure](../compliance/dsr-procedure.md); access requests are exported with `scripts/ops/dsr-export.sql`.
 - No card data ever touches Servora (hosted checkout only) — keeps PCI-DSS scope minimal.
 
 ## 6. Audit
@@ -53,4 +53,8 @@
 
 - `.env.example` documents every variable; real `.env*` files are git-ignored. CI runs secret scanning (gitleaks).
 - Separate keys per environment; staging uses sandbox credentials only; production boot fails if any mock adapter or sandbox base URL is configured.
-- Backups encrypted at rest; restore tested on a schedule (runbook in Phase 7).
+- Backups are checksummed and encrypted with `age` before leaving the host; restores go only into an empty database and are drilled monthly ([backup-restore.md](../operations/backup-restore.md)).
+
+## 8. Security testing and the production edge
+
+See [operations/security-testing.md](../operations/security-testing.md): the authorisation matrix test (every route, every role), `pnpm audit`, and the OWASP ZAP baseline run in CI. The production edge (TLS, HSTS, rate limits, admin allow-list, internal-only metrics) is described in the [deployment guide](../operations/deployment.md) and [ADR-0018](adr/0018-administration-and-production.md).

@@ -9,3 +9,7 @@ onlyBuiltDependencies:
   - prisma
 ignoredBuiltDependencies:
   - '@scarf/scarf'
+overrides:
+  # GHSA-7589-6fvf-x4pw (ReDoS) in effect <=3.22.0, pinned exactly by @prisma/config (CLI only).
+  # Same major; remove once Prisma ships a patched pin.
+  effect: 3.22.4

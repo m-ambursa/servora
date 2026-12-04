@@ -268,6 +268,22 @@ describe('webhook security and amount checks', () => {
     );
   });
 
+  it('records a signed webhook for a reference we never issued once, without retrying', async () => {
+    const reference = `UNKNOWN-${Date.now()}`;
+    const body = JSON.stringify({
+      event: 'charge.success',
+      data: { id: 990001, reference, amount: 50_000, currency: 'NGN', status: 'success' },
+    });
+    await postWebhook(body, paystack.sign(body)).expect(200);
+    await jobs(ctx).drainInline({ maxRounds: 2 });
+    const event = await ctx.prisma.webhookEvent.findFirstOrThrow({
+      where: { externalEventId: { contains: reference } },
+    });
+    expect(event.processedAt).not.toBeNull();
+    expect(event.error).toBe('unknown payment reference');
+    expect(await ctx.prisma.paymentRecord.count({ where: { reference } })).toBe(0);
+  });
+
   it('a frontend "success" redirect alone never marks an order paid', async () => {
     const c = await createCustomer(ctx);
     const order = await placeOrder(ctx, c, fx.product.id);

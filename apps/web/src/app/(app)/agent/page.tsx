@@ -67,7 +67,7 @@ function ApplyForm({ previous }: { previous?: Extract<AgentMe, { id: string }> }
           on every sale. We review applications within two working days.
         </CardDescription>
       </CardHeader>
-      <form onSubmit={onSubmit} noValidate className="grid gap-4">
+      <form method="post" onSubmit={onSubmit} noValidate className="grid gap-4">
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <Field label="Business or shop name" error={e.businessName?.message}>
           {(p) => <Input {...p} autoComplete="organization" {...form.register('businessName')} />}

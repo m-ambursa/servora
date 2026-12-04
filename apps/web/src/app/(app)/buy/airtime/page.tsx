@@ -109,6 +109,7 @@ export default function AirtimePage() {
       <PageHeader title="Buy airtime" description="Instant top-up on any Nigerian network." />
       <CatalogueState {...state} retry={state.refetch} empty={options.length === 0} what="airtime">
         <form
+          method="post"
           onSubmit={onSubmit}
           noValidate
           className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start"

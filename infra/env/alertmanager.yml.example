@@ -1,0 +1,21 @@
+# Copy to alertmanager.yml (kept out of git: it holds webhook and SMTP credentials).
+route:
+  receiver: on-call
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="page"]
+      receiver: on-call
+      repeat_interval: 1h
+receivers:
+  - name: on-call
+    email_configs:
+      - to: ops@example.ng
+        from: alerts@example.ng
+        smarthost: smtp.example.ng:587
+        auth_username: alerts@example.ng
+        auth_password: CHANGE_ME
+    # Or a chat webhook (Slack/Teams/Google Chat bridge):
+    # webhook_configs:
+    #   - url: https://hooks.example.ng/servora-alerts

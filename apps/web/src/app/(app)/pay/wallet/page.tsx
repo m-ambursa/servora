@@ -111,6 +111,7 @@ function Confirm() {
         </div>
       </dl>
       <form
+        method="post"
         className="mt-5 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();

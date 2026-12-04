@@ -158,7 +158,7 @@ export default function ProfilePage() {
         <CardHeader>
           <CardTitle>Your name</CardTitle>
         </CardHeader>
-        <form onSubmit={saveNames} noValidate className="grid gap-4">
+        <form method="post" onSubmit={saveNames} noValidate className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="First name" error={names.formState.errors.firstName?.message}>
               {(f) => <Input {...f} autoComplete="given-name" {...names.register('firstName')} />}
@@ -217,7 +217,7 @@ export default function ProfilePage() {
         <CardHeader>
           <CardTitle>Change password</CardTitle>
         </CardHeader>
-        <form onSubmit={changePassword} noValidate className="grid gap-4">
+        <form method="post" onSubmit={changePassword} noValidate className="grid gap-4">
           {pwError ? <Alert tone="danger">{pwError}</Alert> : null}
           <Field label="Current password" error={pw.formState.errors.currentPassword?.message}>
             {(f) => (

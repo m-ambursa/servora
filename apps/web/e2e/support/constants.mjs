@@ -1,5 +1,8 @@
 export const PORTS = { web: 3100, api: 4100, paystack: 4110 };
 
+/** The admin app's suite runs its own stack (E2E_STACK=admin) so both suites can run at once. */
+export const ADMIN_PORTS = { web: 3200, api: 4200, paystack: 4210 };
+
 /**
  * Phone tails 0000-0003 trigger the mock provider's scripted failures, so avoid them here.
  * Known accounts created by prepare.mjs. Test-only credentials for a throwaway database. */
@@ -64,6 +67,13 @@ export const STAFF = {
     email: 'bizadmin@e2e.servora.test',
     password: 'E2e-admin-Passw0rd',
     totpSecret: 'ONSWG4TFOQYTEMZUONSWG4TFOQYTEMZU',
+    role: 'SUPER_ADMIN',
+  },
+  // Admin app suite: browses every console page for the accessibility audit.
+  auditor: {
+    email: 'auditor@e2e.servora.test',
+    password: 'E2e-auditor-Passw0rd',
+    totpSecret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
     role: 'SUPER_ADMIN',
   },
   partner: {

@@ -531,6 +531,25 @@ export class CommissionService implements OnModuleInit {
 
   // ── Rules ──
 
+  /** Services and products a rule can target (for the rule form; names only). */
+  async ruleTargets() {
+    const services = await this.prisma.service.findMany({
+      orderBy: { sortOrder: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        kind: true,
+        isActive: true,
+        products: {
+          where: { isActive: true },
+          orderBy: { sortOrder: 'asc' },
+          select: { id: true, name: true },
+        },
+      },
+    });
+    return { services };
+  }
+
   async listRules(q: { serviceId?: string; kind?: CommissionKind; activeAt?: Date }) {
     const at = q.activeAt;
     const rules = await this.prisma.commissionRule.findMany({

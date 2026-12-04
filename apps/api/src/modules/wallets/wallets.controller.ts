@@ -37,7 +37,11 @@ const adjustmentSchema = z.strictObject({
   amountKobo: koboAmount,
   reason: z.string().trim().min(10).max(500),
 });
-const adminWalletQuery = paginationSchema.extend({ userId: z.uuid().optional() });
+const adminWalletQuery = paginationSchema.extend({
+  userId: z.uuid().optional(),
+  organizationId: z.uuid().optional(),
+  type: z.enum(['CUSTOMER', 'AGENT', 'ORGANIZATION']).optional(),
+});
 
 @ApiTags('wallet')
 @Controller('wallet')
@@ -84,7 +88,11 @@ export class AdminWalletController {
   @RequirePermissions(PERMISSIONS.WALLETS_READ)
   @ApiZodQuery(adminWalletQuery)
   async list(@Query(new ZodPipe(adminWalletQuery)) q: z.output<typeof adminWalletQuery>) {
-    const where = q.userId ? { userId: q.userId } : {};
+    const where = {
+      ...(q.userId ? { userId: q.userId } : {}),
+      ...(q.organizationId ? { organizationId: q.organizationId } : {}),
+      ...(q.type ? { type: q.type } : {}),
+    };
     const [rows, total] = await Promise.all([
       this.prisma.wallet.findMany({
         where,
@@ -98,6 +106,8 @@ export class AdminWalletController {
       rows.map((w) => ({
         id: w.id,
         userId: w.userId,
+        organizationId: w.organizationId,
+        ledgerAccountId: w.ledgerAccountId,
         type: w.type,
         status: w.status,
         balanceKobo: kobo(w.ledgerAccount.balanceKobo),

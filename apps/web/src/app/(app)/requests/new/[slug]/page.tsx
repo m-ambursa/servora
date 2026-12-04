@@ -136,7 +136,7 @@ function NewRequest() {
         description={`${info.summary} Typical time: ${info.typicalDuration}.`}
       />
       <IntermediaryNotice text={info.disclaimer} />
-      <form onSubmit={onSubmit} noValidate className="grid gap-6">
+      <form method="post" onSubmit={onSubmit} noValidate className="grid gap-6">
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <fieldset className="grid gap-3">
           <legend className="mb-2 font-semibold">Choose an option</legend>

@@ -8,3 +8,10 @@
 **/src/generated
 .git
 docs
+# Browser tests are not part of any image (the admin e2e files also import from apps/web/e2e).
+apps/*/e2e
+apps/*/playwright.config.ts
+apps/*/test-results
+**/tsconfig.tsbuildinfo
+loadtest
+security-reports

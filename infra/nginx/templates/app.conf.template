@@ -1,0 +1,28 @@
+# Customer site: web app, API and provider webhooks.
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ${APP_HOST};
+  ssl_certificate     /etc/nginx/certs/${APP_HOST}/fullchain.pem;
+  ssl_certificate_key /etc/nginx/certs/${APP_HOST}/privkey.pem;
+  include /etc/nginx/snippets/tls.conf;
+  limit_conn perip 100;
+  set $next_upstream web;
+
+  # Paystack, Monnify, VTU providers and Meta. Optionally narrow to the providers' published IPs
+  # with allow/deny here; the HMAC signature check in the API is the actual control.
+  location ~ ^/api/v1/(webhooks/|whatsapp/webhook$) {
+    limit_req zone=webhooks burst=600 nodelay;
+    client_max_body_size 256k;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_pass http://api;
+  }
+
+  include /etc/nginx/snippets/api-common.conf;
+
+  location / {
+    limit_req zone=general burst=60 nodelay;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_pass http://web;
+  }
+}

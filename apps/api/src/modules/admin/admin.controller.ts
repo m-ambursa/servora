@@ -14,12 +14,14 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   PERMISSIONS,
   ROLE_CODES,
+  dateRangeSchema,
   STAFF_ROLES,
   emailSchema,
   nigerianPhoneSchema,
 } from '@servora/shared';
 import { z } from 'zod';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
+import { lagosRange } from '../../common/reporting/date-range.js';
 import {
   CurrentUser,
   RequirePermissions,
@@ -35,6 +37,8 @@ const listUsersQuery = paginationSchema.extend({
   search: z.string().trim().min(2).max(100).optional(),
   role: z.enum(ROLE_CODES).optional(),
   status: z.enum(['PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'CLOSED']).optional(),
+  /** true: staff accounts only; false: everyone without a staff role. */
+  staff: z.enum(['true', 'false']).optional(),
 });
 
 const staffRoleSchema = z
@@ -56,14 +60,13 @@ const setRolesSchema = z.strictObject({
 
 const reasonSchema = z.strictObject({ reason: z.string().trim().min(5).max(500) });
 
-const auditQuery = paginationSchema.extend({
+const auditQuery = paginationSchema.extend(dateRangeSchema.shape).extend({
   actorId: z.uuid().optional(),
-  action: z.string().max(96).optional(),
-  entityType: z.string().max(64).optional(),
-  entityId: z.string().max(128).optional(),
+  /** Prefix match: "refund." finds every refund action. */
+  action: z.string().trim().max(96).optional(),
+  entityType: z.string().trim().max(64).optional(),
+  entityId: z.string().trim().max(128).optional(),
   outcome: z.enum(['SUCCESS', 'FAILURE', 'DENIED']).optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
 });
 
 @ApiTags('admin')
@@ -163,33 +166,57 @@ export class AdminController {
 
   @Get('audit-logs')
   @RequirePermissions(PERMISSIONS.AUDIT_READ)
-  @ApiOperation({ summary: 'Search the audit trail' })
+  @ApiOperation({
+    summary: 'Search the audit trail (Lagos days; last 7 by default, at most 92 per search)',
+  })
   @ApiZodQuery(auditQuery)
   async auditLogs(@Query(new ZodPipe(auditQuery)) q: z.output<typeof auditQuery>) {
+    const range = lagosRange(q.from, q.to, { defaultDays: 7, maxDays: 92 });
     const where: Prisma.AuditLogWhereInput = {
+      createdAt: { gte: range.gte, lt: range.lt },
       ...(q.actorId ? { actorId: q.actorId } : {}),
       ...(q.action ? { action: { startsWith: q.action } } : {}),
       ...(q.entityType ? { entityType: q.entityType } : {}),
       ...(q.entityId ? { entityId: q.entityId } : {}),
       ...(q.outcome ? { outcome: q.outcome } : {}),
-      ...(q.from || q.to
-        ? { createdAt: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lte: q.to } : {}) } }
-        : {}),
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.auditLog.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,
+        include: {
+          actor: {
+            select: {
+              email: true,
+              customerProfile: { select: { firstName: true, lastName: true } },
+            },
+          },
+        },
       }),
       this.prisma.auditLog.count({ where }),
     ]);
-    return paginated(
-      rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
-      total,
-      q.page,
-      q.pageSize,
-    );
+    return {
+      ...paginated(
+        rows.map(({ actor, ...r }) => ({
+          ...r,
+          createdAt: r.createdAt.toISOString(),
+          actor: actor
+            ? {
+                email: actor.email,
+                name:
+                  [actor.customerProfile?.firstName, actor.customerProfile?.lastName]
+                    .filter(Boolean)
+                    .join(' ') || null,
+              }
+            : null,
+        })),
+        total,
+        q.page,
+        q.pageSize,
+      ),
+      range: { from: range.from, to: range.to },
+    };
   }
 }

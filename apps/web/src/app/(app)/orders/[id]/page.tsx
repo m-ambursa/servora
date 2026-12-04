@@ -52,6 +52,7 @@ function BusinessPay({ order, hasPin }: { order: OrderDetail; hasPin: boolean })
   if (!chosen) return null;
   return (
     <form
+      method="post"
       className="grid gap-3 rounded-control border border-border p-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -178,6 +179,7 @@ function PayPanel({ order }: { order: OrderDetail }) {
         {card.isError ? <Alert tone="danger">{errorMessage(card.error)}</Alert> : null}
         {canWallet ? (
           <form
+            method="post"
             className="grid gap-3 rounded-control border border-border p-4"
             onSubmit={(e) => {
               e.preventDefault();

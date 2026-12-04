@@ -31,7 +31,7 @@ function PasswordStep({ onDone }: { onDone: () => void }) {
     }
   });
   return (
-    <form onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <Field label="Temporary password" error={form.formState.errors.currentPassword?.message}>
         {(p) => (
@@ -120,6 +120,7 @@ function AuthenticatorStep({ onDone }: { onDone: (codes: string[]) => void }) {
         {grouped(setup.data.secret)}
       </p>
       <form
+        method="post"
         className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();

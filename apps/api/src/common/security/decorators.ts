@@ -9,6 +9,7 @@ export const REQUIRED_PERMISSIONS = 'servora:requiredPermissions';
 export const ALLOW_MFA_PENDING = 'servora:allowMfaPending';
 export const ALLOW_PASSWORD_CHANGE_PENDING = 'servora:allowPasswordChangePending';
 export const REQUIRE_STEP_UP = 'servora:requireStepUp';
+export const STAFF_ONLY = 'servora:staffOnly';
 
 /** Route needs no authentication. Every other route is authenticated by default (fail closed). */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
@@ -16,6 +17,12 @@ export const Public = () => SetMetadata(IS_PUBLIC, true);
 /** Caller must hold ALL listed permissions. Enforced server-side by PermissionsGuard. */
 export const RequirePermissions = (...permissions: PermissionCode[]) =>
   SetMetadata(REQUIRED_PERMISSIONS, permissions);
+
+/**
+ * Any staff member may call this route; the handler checks finer rules (e.g. approvals check the
+ * approver's permission for each action). Non-staff are refused before input is read.
+ */
+export const StaffOnly = () => SetMetadata(STAFF_ONLY, true);
 
 /** Staff who have not completed 2FA may call this route (e.g. TOTP enrolment). */
 export const AllowMfaPending = () => SetMetadata(ALLOW_MFA_PENDING, true);

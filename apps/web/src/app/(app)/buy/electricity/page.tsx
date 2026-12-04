@@ -127,6 +127,7 @@ export default function ElectricityPage() {
         what="electricity"
       >
         <form
+          method="post"
           onSubmit={onSubmit}
           noValidate
           className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start"

@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
     <Card>
       <h1 className="text-2xl font-bold tracking-tight">Reset your password</h1>
       {phone ? (
-        <form onSubmit={onReset} className="mt-6 grid gap-4" noValidate>
+        <form method="post" onSubmit={onReset} className="mt-6 grid gap-4" noValidate>
           <p className="text-sm text-muted-foreground">
             If {phoneDisplay(phone)} has an account, we sent it a 6-digit code.
           </p>
@@ -94,7 +94,7 @@ export default function ForgotPasswordPage() {
           </Button>
         </form>
       ) : (
-        <form onSubmit={onRequest} className="mt-6 grid gap-4" noValidate>
+        <form method="post" onSubmit={onRequest} className="mt-6 grid gap-4" noValidate>
           <p className="text-sm text-muted-foreground">
             Enter your phone number and we&apos;ll text you a code. Accounts created on WhatsApp set
             their first password here too.

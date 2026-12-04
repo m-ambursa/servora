@@ -97,7 +97,7 @@ Each phase ends with: summary, files created/modified, test results, outstanding
 
 **Tests / acceptance**: commission calculations (flat, bps, caps, tier overrides, effective dates) unit-tested; commission reversal on refund; referral attribution; agent cannot see other agents' data.
 
-### Phase 7 — Administration & production
+### Phase 7 — Administration & production ✅ complete ([report](phase-reports/phase-7.md))
 
 **Scope**: complete admin dashboard (overview KPIs, all listed pages, filters/pagination/date ranges/CSV export, confirmations, maker–checker UI), reports & analytics (revenue, margins, provider performance, agent performance), security testing (OWASP ZAP baseline, dependency audit, authz matrix tests), k6 load tests for purchase and webhook paths, production Dockerfiles for web/admin, Nginx config (TLS, HSTS, rate limits, admin allow-list), monitoring/alerting, backup & restore scripts and runbook, deployment guide, NDPA artefacts (privacy notice template, retention schedule, DSR procedure).
 
