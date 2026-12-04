@@ -179,8 +179,8 @@ All three run in CI:
 | `@servora/shared` unit | 87 passed |
 | API unit | 100 passed |
 | API integration (20 files, including the authorisation matrix) | 207 passed |
-| Web e2e (Playwright: desktop, mobile, axe) | WEB_E2E |
-| Admin e2e (maker–checker price change, role-gated mobile nav, axe on 25 pages × 2 themes) | ADMIN_E2E |
+| Web e2e (Playwright: desktop, mobile, axe) | 17 passed |
+| Admin e2e (maker–checker price change, role-gated mobile nav, axe on 25 pages × 2 themes) | 5 passed |
 | Production builds (api, web, admin; Docker images) | Built |
 | OWASP ZAP baseline (web, admin, API) | 0 failures |
 | `pnpm audit --audit-level high` | No advisories |
