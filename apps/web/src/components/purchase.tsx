@@ -56,7 +56,7 @@ export function ChoiceGroup({
               <span className="font-semibold">{o.label}</span>
               {o.description ? (
                 <span
-                  className={cn('mt-0.5 text-xs', checked ? 'opacity-90' : 'text-muted-foreground')}
+                  className={cn('mt-0.5 text-xs', checked ? undefined : 'text-muted-foreground')}
                 >
                   {o.description}
                 </span>

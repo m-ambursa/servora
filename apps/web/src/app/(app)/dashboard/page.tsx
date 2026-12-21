@@ -67,7 +67,7 @@ export default function DashboardPage() {
         </section>
         {wallet.data?.enabled !== false ? (
           <Card className="flex flex-col justify-between bg-primary text-primary-foreground">
-            <p className="text-sm opacity-90">Wallet balance</p>
+            <p className="text-sm">Wallet balance</p>
             {wallet.isLoading ? (
               <Skeleton className="mt-2 h-9 w-32 bg-white/20" />
             ) : (

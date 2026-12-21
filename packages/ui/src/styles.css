@@ -1,25 +1,28 @@
 /*
- * Servora design tokens (Tailwind v4). WhatsApp green (#25D366) is the brand accent; text and
- * filled controls use shades measured for WCAG AA contrast:
- *   light: primary #0E7A4D on white 5.37:1 · muted #54656F 6.06:1
- *   dark:  primary #25D366 with #0B141A text 9.38:1 · muted #8696A0 on #0B141A 6.10:1
+ * Servora design tokens (Tailwind v4). Brand palette: #232323 ink, #0067FF blue, #6E7174 grey,
+ * #E7E5E5 line grey, #F9F9F9 off-white; typeface Outfit. Light mode uses the palette as-is;
+ * dark mode derives lighter tints of the blue and grey because the brand values fall below
+ * WCAG AA (≈3.3:1) on a dark background. Measured contrast:
+ *   light: primary #0067FF on white 4.79:1 (white text on it 4.79:1) · muted #6E7174 on #F9F9F9 4.66:1
+ *   dark:  primary #4D94FF on #232323 5.24:1 · muted #A3A6A9 on #232323 6.42:1
+ * Surface-muted stays at #F7F7F7 (not #E7E5E5) so grey and blue text on it keep ≥4.5:1.
  */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 :root {
-  --background: #f5f7f6;
+  --background: #f9f9f9;
   --surface: #ffffff;
-  --surface-muted: #eef2f0;
-  --foreground: #111b21;
-  --muted-foreground: #54656f;
-  --border: #d5ddd9;
-  --input: #9aa8a1;
-  --primary: #0e7a4d;
-  --primary-hover: #08704a;
+  --surface-muted: #f7f7f7;
+  --foreground: #232323;
+  --muted-foreground: #6e7174;
+  --border: #e7e5e5;
+  --input: #8e9194;
+  --primary: #0067ff;
+  --primary-hover: #0057d9;
   --primary-foreground: #ffffff;
-  --primary-soft: #e6f6ee;
-  --primary-soft-foreground: #075e3c;
-  --accent: #25d366;
+  --primary-soft: #e6f0ff;
+  --primary-soft-foreground: #0047b3;
+  --accent: #0067ff;
   --danger: #b3261e;
   --danger-foreground: #ffffff;
   --danger-soft: #fdecea;
@@ -29,27 +32,27 @@
   --warning-soft-foreground: #6b4800;
   --info-soft: #e8f1fb;
   --info-soft-foreground: #0b4a8b;
-  --ring: #0e7a4d;
+  --ring: #0067ff;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --background: #0b141a;
-    --surface: #111b21;
-    --surface-muted: #1a262d;
-    --foreground: #e9edef;
-    --muted-foreground: #8696a0;
-    --border: #2a3942;
-    --input: #5d6f79;
-    --primary: #25d366;
-    --primary-hover: #3ddc84;
-    --primary-foreground: #0b141a;
-    --primary-soft: #103529;
-    --primary-soft-foreground: #7ee2a8;
-    --accent: #25d366;
+    --background: #161616;
+    --surface: #232323;
+    --surface-muted: #2e2e2e;
+    --foreground: #f9f9f9;
+    --muted-foreground: #a3a6a9;
+    --border: #3a3a3a;
+    --input: #74777b;
+    --primary: #4d94ff;
+    --primary-hover: #6ba6ff;
+    --primary-foreground: #161616;
+    --primary-soft: #15263f;
+    --primary-soft-foreground: #8ab8ff;
+    --accent: #0067ff;
     --danger: #f28b82;
-    --danger-foreground: #0b141a;
+    --danger-foreground: #161616;
     --danger-soft: #3b1714;
     --danger-soft-foreground: #f6aea8;
     --warning: #f2c94c;
@@ -57,27 +60,27 @@
     --warning-soft-foreground: #f5d77a;
     --info-soft: #10263d;
     --info-soft-foreground: #9cc6f2;
-    --ring: #25d366;
+    --ring: #4d94ff;
     color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
-  --background: #0b141a;
-  --surface: #111b21;
-  --surface-muted: #1a262d;
-  --foreground: #e9edef;
-  --muted-foreground: #8696a0;
-  --border: #2a3942;
-  --input: #5d6f79;
-  --primary: #25d366;
-  --primary-hover: #3ddc84;
-  --primary-foreground: #0b141a;
-  --primary-soft: #103529;
-  --primary-soft-foreground: #7ee2a8;
-  --accent: #25d366;
+  --background: #161616;
+  --surface: #232323;
+  --surface-muted: #2e2e2e;
+  --foreground: #f9f9f9;
+  --muted-foreground: #a3a6a9;
+  --border: #3a3a3a;
+  --input: #74777b;
+  --primary: #4d94ff;
+  --primary-hover: #6ba6ff;
+  --primary-foreground: #161616;
+  --primary-soft: #15263f;
+  --primary-soft-foreground: #8ab8ff;
+  --accent: #0067ff;
   --danger: #f28b82;
-  --danger-foreground: #0b141a;
+  --danger-foreground: #161616;
   --danger-soft: #3b1714;
   --danger-soft-foreground: #f6aea8;
   --warning: #f2c94c;
@@ -85,7 +88,7 @@
   --warning-soft-foreground: #f5d77a;
   --info-soft: #10263d;
   --info-soft-foreground: #9cc6f2;
-  --ring: #25d366;
+  --ring: #4d94ff;
   color-scheme: dark;
 }
 
@@ -113,7 +116,9 @@
   --color-info-soft: var(--info-soft);
   --color-info-soft-foreground: var(--info-soft-foreground);
   --color-ring: var(--ring);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:
+    'Outfit Variable', 'Outfit', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    sans-serif;
   --radius-control: 0.625rem;
   --radius-card: 1rem;
 }

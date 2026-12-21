@@ -87,7 +87,7 @@ export default function HomePage() {
           <div className="absolute -inset-6 -z-10 rounded-[2rem] bg-accent/15 blur-2xl" />
           <div className="rounded-[1.75rem] border border-border bg-surface p-4 shadow-xl">
             <div className="mb-3 flex items-center gap-2 border-b border-border pb-3">
-              <span className="grid size-9 place-items-center rounded-full bg-accent font-bold text-[#0b141a]">
+              <span className="grid size-9 place-items-center rounded-full bg-accent font-bold text-white">
                 S
               </span>
               <div>

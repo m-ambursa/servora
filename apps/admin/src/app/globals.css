@@ -1,4 +1,5 @@
 @import 'tailwindcss';
 @import '@servora/ui/styles.css';
+@import '@fontsource-variable/outfit/wght.css';
 
 @source '../../../../packages/ui/src';

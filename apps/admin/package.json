@@ -11,6 +11,7 @@
     "e2e": "pnpm --filter @servora/shared build && pnpm --filter @servora/api build && API_ORIGIN=http://127.0.0.1:4200 next build && playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/outfit": "5.3.1",
     "@hookform/resolvers": "7.0.10",
     "@servora/shared": "workspace:*",
     "@servora/ui": "workspace:*",

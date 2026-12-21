@@ -5,7 +5,7 @@ export function Logo({ href = '/' }: { href?: string }) {
     <Link href={href} className="flex items-center gap-2 rounded-control font-bold tracking-tight">
       <span
         aria-hidden="true"
-        className="grid size-8 place-items-center rounded-[0.6rem] bg-accent text-[0.95rem] font-extrabold text-[#0b141a]"
+        className="grid size-8 place-items-center rounded-[0.6rem] bg-accent text-[0.95rem] font-extrabold text-white"
       >
         S
       </span>

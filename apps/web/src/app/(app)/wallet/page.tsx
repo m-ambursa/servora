@@ -171,7 +171,7 @@ export default function WalletPage() {
       <PageHeader title="Wallet" description="Fund once, pay in seconds with your PIN." />
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <Card className="bg-primary text-primary-foreground">
-          <p className="text-sm opacity-90">Available balance</p>
+          <p className="text-sm">Available balance</p>
           <p className="mt-1 text-4xl font-bold tracking-tight">{naira(w.balanceKobo)}</p>
           {w.status !== 'ACTIVE' ? (
             <p className="mt-2 text-sm font-medium">
